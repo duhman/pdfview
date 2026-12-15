@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
 ### Added
 - Find has a Results sidebar with page numbers and matching lines, a Match Case button, and Return / Shift-Return navigation. Documents that restrict copying show page numbers only.
 - Go > Back (⌘[) and Forward (⌘]) revisit reading locations. The toolbar shows the current zoom percentage and offers presets, Fit Width and Zoom to Fit.
