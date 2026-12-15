@@ -1,87 +1,77 @@
 # PDFView
 
-Read PDFs, fill forms, and sign a separate copy on your Mac.
+Search PDFs, fill in forms and save a signed copy on your Mac. PDFView works offline and leaves the original file untouched.
 
-- Search for a phrase, skim matching lines, and jump back to where you were.
-- Draw, type, or import a signature. Sign a field, initial every page, or add today’s date.
-- Save a flattened copy with your form entries, page sizes, rotation, links, bookmarks, and existing visible signatures.
-- PDFView uses SwiftUI and Apple’s PDFKit. It runs offline with no network entitlement or telemetry. Saved signatures stay on your Mac.
+**[Download PDFView 0.3.1 for Mac](https://github.com/duhman/pdfview/releases/download/v0.3.1/PDFView-0.3.1-universal.zip)** · Universal ZIP for Apple silicon and Intel · macOS 14.2 or later
+
+[Install and set as default](#install) · [Latest release notes](https://github.com/duhman/pdfview/releases/latest) · [Keyboard shortcuts](#keyboard-shortcuts) · [Build from source](#development)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/signing-dark.png">
-  <img src="docs/images/signing-light.png" alt="PDFView with a three-page service agreement open, the page thumbnails in the sidebar, and a signature placed in the PDF's signature field on page 3." width="800">
+  <img src="docs/images/signing-light.png" alt="PDFView shows six matches for “approval” in the sidebar. The last match is highlighted on the signed final page of a sample agreement." width="800">
 </picture>
-
-## Signing a document
-
-1. Choose **Sign > Place Signature**. Create a signature if you haven’t saved one yet.
-2. If the PDF has signature fields, choose **Show Field on Page…** to inspect an empty one, then click it to sign. Otherwise click anywhere on the page.
-3. Choose **File > Save Signed Copy…** (⇧⌘E). The original stays untouched. For PDFs you unlock with a password, the copy keeps the password and print and copy restrictions by default.
-
-To initial a document, choose **Sign > Place Initials on Every Page** (⌥⌘I). One Undo removes the whole batch.
 
 ## Install
 
-Requires **macOS 14.2 or later**. Download the universal ZIP for Apple silicon and Intel from the [latest release](https://github.com/duhman/pdfview/releases/latest), unzip it, and move `PDFView.app` to Applications. This guide covers version 0.3.1.
+1. Unzip the download and drag `PDFView.app` to **Applications**.
+2. Open PDFView from **Applications**. The download uses an ad hoc code signature and has no Apple notarization. If macOS blocks the first launch, proceed only if you trust the download.
 
-The downloadable build is ad-hoc signed and not notarized. For the first launch:
+   | macOS | How to open PDFView the first time |
+   | --- | --- |
+   | 14.2–14.x | Control-click PDFView in Finder, choose **Open**, then confirm. |
+   | 15 or later | Dismiss the alert. In **System Settings > Privacy & Security**, find PDFView and click **Open Anyway**. Authenticate if asked and confirm. |
 
-| macOS version | Open PDFView |
-| --- | --- |
-| macOS 14 | In Finder, right-click `PDFView.app`, choose **Open**, then confirm **Open**. |
-| macOS 15 or later | Try opening the app once and dismiss the alert. Open **System Settings > Privacy & Security > Open Anyway** for PDFView, authenticate if asked, and confirm **Open**. The right-click override is no longer available. |
+   [Apple’s guide to opening an app from an unknown developer](https://support.apple.com/guide/mac-help/mh40616/mac)
 
 ### Set as your default PDF reader
 
-In Finder, select a PDF and choose **Get Info > Open with > PDFView > Change All**.
+In Finder, select a PDF and press ⌘I for **Get Info**. Expand **Open with**, choose **PDFView**, then click **Change All** and confirm. [Apple’s guide to default apps](https://support.apple.com/guide/mac-help/mh35597/mac)
 
-If you have `duti` installed, you can also run:
+If you use `duti`, you can set the same preference in Terminal.
 
 ```bash
 duti -s com.bigmac.pdfview com.adobe.pdf all
 ```
 
-## Features
+## Find a passage
 
-### Read
+Press **⌘F** and start typing. Choose **Results** to compare matching lines in the sidebar, then select one to jump to the page. Documents that restrict copying show page numbers only.
 
-- Page indicator with PDF page labels and a validated Go to Page sheet.
-- A native sidebar with page thumbnails and, when the PDF has an outline, an Outline tab that selects the current section.
-- Press ⌘F and type to search. **Aa** matches case. **Results** shows page numbers and matching lines in the sidebar. PDFs that restrict copying show only page numbers.
-- Use Return or ⇧Return in the Find field to step through matches. VoiceOver announces the final count and each move. Escape restores the previous sidebar and returns focus to the PDF.
-- Use **Go > Back** and **Forward** to revisit locations. In a narrow window, these commands stay in **Go** and the zoom controls move into the percentage menu.
-- Unlock password-protected PDFs with secure entry; cancel keeps the locked reader open with an Unlock banner.
-- Move between form fields with Go > Next/Previous Form Field, which reads each field’s name, kind and state; text fields open for typing, and Go > Activate Form Field (or Space or Return) toggles checkboxes and radio buttons and opens pop-up and list choices.
-- Print the PDF with any placed stamps included; document print permissions are respected.
-- Remember your page, scroll position and zoom for the 200 most recently read file paths.
-- Single-page and two-page layouts, continuous scrolling, and full screen.
-- The zoom menu shows the current percentage. Choose a preset, **Zoom to Fit** for the whole page, **Fit Width**, or **Actual Size**.
+- Use **Aa** to match case. Press Return or ⇧Return in the Find field to step through matches.
+- Press ⌘F again to replace your query. Escape closes Find and restores the previous sidebar.
+- Use **Go > Back** (⌘[) to return to your reading position and **Forward** (⌘]) to retrace your steps.
 
-### Sign offline
+## Fill in a form
 
-- Create and edit independent signature and initials profiles by drawing, typing, or importing an image.
-- Choose Signature, Initials, or Date from the Sign toolbar menu; dates use today’s date and your locale at placement time.
-- Place each stamp in the PDF’s own signature fields or anywhere on a page, including the keyboard placement commands. Signatures start in Fields when the PDF has signature fields; initials and dates start in Anywhere, and each kind remembers your choice for the window. Place Signature in Next Field skips fields that already hold a stamp.
-- When an action can’t do anything (a click outside every field, every field already filled, a cancelled save), the banner says why for a few seconds instead of beeping, and VoiceOver reads the same message.
-- Initials and dates start at their own sizes (60 and 110 pt wide; signatures 180 pt), and the last size you resize each kind to is reused while the app is open.
-- Place Initials on Every Page initials each page that has none, in one undoable step, at the position of your selected or last initials, or in the bottom-right margin.
-- After each stamp the Sign menu goes back to Signature, and its commands say which kind they will place.
-- Select, move, resize, delete, undo, and redo signature placements, with the mouse or the keyboard.
-- Fill the PDF's form fields; a filled form can be saved as a signed copy even without a stamp.
-- Get asked before closing or quitting with unsaved signatures or form entries.
-- VoiceOver identifies signatures and initials by name, dates by displayed text, and every stamp by page and field or position, with Remove and Move actions.
-- Save a flattened signed copy while keeping page sizes, links, and bookmarks; the original stays separate.
-- Follow page-by-page save progress and cancel before the destination changes.
-- Keep both profiles locally in the app's sandbox, shared across document windows; delete either one from the Sign menu.
-- Overlays follow Increase Contrast, and messages use at least 12 pt text.
+Click a field or choose **Go > Next Form Field** (⌥⌘→). Use **⌥⌘←** to go back. Text fields are ready for typing. For a checkbox, radio button or list, press Space or Return after moving to the field.
 
-For encrypted sources, Save Signed Copy offers **Keep password protection**, enabled by default when PDFView knows the password. Protected copies retain the opening password's access permissions. A user password stays a user password; the copy gets a new private owner password instead of reusing the source's unknown owner credential. If PDFKit cannot reproduce the permissions, saving stops with an explanation and leaves the destination unchanged. Locked PDFs unlock only through PDFView’s own password sheet; File > Unlock… reopens it while a PDF is locked.
+Choose **File > Save Signed Copy…** (⇧⌘E) to save your entries, even if the form doesn’t need a signature.
 
-Signatures are **visual stamps, not certificate-based digital signatures**. They do not provide certificate identity verification or cryptographic tamper detection. Flattening puts the visible signature into the page content; it does not make the PDF tamper-proof.
+## Signing a document
 
-### Keyboard shortcuts
+1. Choose **Sign > Place Signature**. Draw your signature, type your name or import an image.
+2. Choose **Show Field on Page** to inspect the next empty signature field, then click the field to sign. To sign the next empty field directly, press **⌥⌘N**. If the PDF has no signature fields, click where the signature belongs.
+3. Choose **File > Save Signed Copy…** (⇧⌘E) and pick a new filename. The copy keeps the page sizes, rotation, links, bookmarks and existing visible signatures.
 
-Help > Keyboard Shortcuts shows this list in the app, generated from the menus.
+PDFView adds **visual stamps**. Saving flattens your entries and stamps into the page content. This does not verify the signer’s identity, preserve cryptographic validity or prevent future edits.
+
+### Initials, dates and adjustments
+
+- Use the **Sign** menu to set up separate initials or add today’s date in your local format. Initials and dates start in **Anywhere** mode. PDFView remembers each stamp’s placement mode for the window.
+- **Place Initials on Every Page** (⌥⌘I) skips pages that already have initials. One Undo removes the whole batch.
+- Click a stamp or press **⌥⌘]** to select it. Drag to move it, resize it by a corner or press Delete to remove it. PDFView remembers your last size for each kind of stamp while the app is open.
+
+## Reading and privacy
+
+- **Navigation.** Browse page thumbnails and the document outline, jump to a page or switch between single and two-page layouts. The zoom menu includes presets, **Fit Width** and **Zoom to Fit**. PDFView remembers the page, scroll position and zoom for the last 200 file paths.
+- **Accessibility.** VoiceOver announces search counts, matches, form fields and stamp positions. You can move and remove stamps with VoiceOver actions. Overlays respect Increase Contrast.
+- **Local storage.** PDFView uses SwiftUI and Apple’s PDFKit. The app is sandboxed, has no network entitlement and sends no telemetry. Signature and initials profiles stay on your Mac. Delete either from the **Sign** menu.
+- **Passwords.** Use **File > Unlock…** to reopen a locked PDF’s password prompt. When PDFView knows the password, **Keep password protection** is on by default for saved copies. The copy retains the opening password and its access permissions. PDFView stops the save if it can’t reproduce those permissions.
+- **Saving and printing.** You can cancel an export before it replaces the destination. PDFView asks about unsaved edits before closing or quitting. Printing includes your stamps and respects the document’s print permissions.
+
+## Keyboard shortcuts
+
+Choose **Help > Keyboard Shortcuts** in PDFView for the built-in reference.
 
 | Shortcut | Action |
 | --- | --- |
@@ -89,7 +79,7 @@ Help > Keyboard Shortcuts shows this list in the app, generated from the menus.
 | ⌃⇧⌘S | Place Signature (then click, or use a placement command) |
 | ⌥⇧⌘I | Place Initials (then click, or use a placement command) |
 | ⌥⇧⌘D | Place Date (then click, or use a placement command) |
-| ⌥⌘N | Place in Next Field |
+| ⌥⌘N | Place Signature in Next Field |
 | ⌥⌘P | Place on Current Page |
 | ⌥⌘I | Place Initials on Every Page |
 | ⌥⌘] / ⌥⌘[ | Select Next / Previous Stamp |
@@ -106,7 +96,7 @@ Help > Keyboard Shortcuts shows this list in the app, generated from the menus.
 | ⌥↓ / ⌥↑ | Next / Previous Page |
 | ⌥⌘↑ / ⌥⌘↓ | First / Last Page (Option-arrows page even while a stamp is selected) |
 | ⌥⌘→ / ⌥⌘← | Next / Previous Form Field |
-| ⌥⌘↩, or Space / Return on the field just moved to | Activate Form Field: toggle a checkbox or radio button, choose from a pop-up or list, edit a text field |
+| ⌥⌘↩, or Space / Return on the field just moved to | Activate the selected form field |
 | ⌘F | Open Find or select the current query |
 | Return / ⇧Return | Next / previous match while typing in Find |
 | ⌘G / ⇧⌘G | Next / Previous Match |
@@ -121,7 +111,7 @@ Help > Keyboard Shortcuts shows this list in the app, generated from the menus.
 
 ## Development
 
-Use a Mac with Xcode 27.1 or later (Swift 6.4); that is the toolchain PDFView is built and tested with. No Homebrew Bash is needed.
+Use Xcode 27.1 or later with Swift 6.4. The build scripts use the Bash included with macOS.
 
 ```bash
 git clone https://github.com/duhman/pdfview.git
@@ -132,21 +122,20 @@ swift test
 open PDFView.app
 ```
 
-To build a release bundle:
+To build a release bundle for both Apple silicon and Intel, run the following command.
 
 ```bash
-/bin/bash ./build_app.sh release
+ARCHES="arm64 x86_64" /bin/bash ./build_app.sh release
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the pinned SwiftLint and SwiftFormat setup, quality checks, icon generation, and manual verification. There is no hosted CI: run `/bin/bash scripts/ci-local.sh` before pushing. It builds both bundle configurations with `/bin/bash`, runs the tests, checks the bundle, and lints the unmodified checkout.
-
-Signed exports freeze form values, immutable page content, and annotation properties together, then prepare, render, and validate the private copy in the background. Closing or quitting after a save proceeds only when the live stamps and form values still match the saved copy. Form baselines are captured before editing, including before the incremental field scan finishes. Locked documents have no editable work and do not request save-before-close/quit review. Viewer documents explicitly offer no writable content types; use Save Signed Copy for flattened output. Signed exports reject replacing the original file. The window retains password state only for the current PDF, offers secure unlock, and passes the save accessory’s protection choice to export. Protected export with nonzero page origins offers an unprotected copy, and only suggests Print when the source allows printing.
+Run `/bin/bash scripts/ci-local.sh` before pushing. It builds both configurations, runs the tests, verifies the bundle and checks lint and formatting. See [Contributing](CONTRIBUTING.md) for the pinned tools, manual checks and release process. [Architecture](ARCHITECTURE.md) covers the viewer, background export, password handling and file protection.
 
 ### Signing and notarization
 
-Local builds use ad-hoc signing (`SIGNING_IDENTITY=-`) by default. With a Developer ID identity and an existing `notarytool` keychain profile:
+Local builds use ad hoc signing (`SIGNING_IDENTITY=-`) by default. To notarize a universal release, use a Developer ID Application identity and an existing `notarytool` keychain profile.
 
 ```bash
+ARCHES="arm64 x86_64" \
 SIGNING_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
 NOTARIZE=true \
 NOTARY_PROFILE="your-notary-profile" \
@@ -155,15 +144,12 @@ BUILD_NUMBER="6" \
 /bin/bash ./build_app.sh release
 ```
 
-The script submits a ZIP, requires an Accepted result, staples and validates the app's ticket, and creates `PDFView.zip` containing the stapled app. Set `ARCHES="arm64 x86_64"` to build a universal bundle. Developer ID credentials are not needed for local ad-hoc builds.
+The script submits a ZIP, requires an Accepted result, staples and validates the app's ticket, and creates `PDFView.zip` containing the stapled app.
 
-## Documentation
+## Support
 
-- [Architecture](ARCHITECTURE.md)
-- [Contributing](CONTRIBUTING.md)
-- [Changelog](CHANGELOG.md)
-- [Security policy](.github/SECURITY.md)
+[Report a bug](https://github.com/duhman/pdfview/issues/new?template=bug_report.md) with the version and build from **PDFView > About PDFView**. Use a sample PDF without personal data, passwords or real signatures.
 
-Report bugs through [GitHub Issues](https://github.com/duhman/pdfview/issues) and vulnerabilities through a [private security advisory](https://github.com/duhman/pdfview/security/advisories/new).
+For vulnerabilities, read the [security policy](.github/SECURITY.md) and [report privately](https://github.com/duhman/pdfview/security/advisories/new).
 
-MIT licensed — see [LICENSE](LICENSE).
+[Changelog](CHANGELOG.md) · [MIT license](LICENSE)

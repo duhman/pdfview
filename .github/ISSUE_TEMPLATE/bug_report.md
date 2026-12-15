@@ -6,34 +6,18 @@ labels: bug
 assignees: ''
 ---
 
-## Bug Description
-A clear and concise description of what the bug is.
+<!-- For security issues, use https://github.com/duhman/pdfview/security/advisories/new instead of a public issue. -->
+
+## What happened?
+Describe what went wrong and what you expected PDFView to do.
 
 ## Steps to Reproduce
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
-
-## Expected Behavior
-A clear and concise description of what you expected to happen.
-
-## Actual Behavior
-A clear and concise description of what actually happened.
-
-## Screenshots
-If applicable, add screenshots to help explain your problem.
+Include the menu commands or keyboard shortcuts you used. Does this happen with every PDF or only certain documents?
 
 ## Environment
-- macOS Version: [e.g. 14.2]
-- PDFView Version: [e.g. 1.0.0]
-- Hardware: [e.g. MacBook Pro M2]
+- PDFView version and build (PDFView > About PDFView)
+- macOS version (Apple menu > About This Mac)
+- Mac model and chip
 
-## Sample Files
-If the issue is related to specific PDF files, please attach a sample file that demonstrates the problem (ensure it contains no sensitive information).
-
-## Additional Context
-Add any other context about the problem here.
-
-## Workarounds
-If you've found any temporary workarounds, please describe them here.
+## Sample PDF or Screenshot (optional)
+This issue is public. Use a fictional example and remove personal information, real signatures and passwords from any attachments.

@@ -62,7 +62,7 @@ To fix formatting, invoke SwiftFormat with just the files you changed, then reru
 
 ## Publish a release
 
-Build the release locally on a Mac from the verified release commit. Update the version and build number, then prepare the release notes in a separate file named `notes.md`.
+Update the version and build number in `Resources/Info.plist` and `build_app.sh`. Update the changelog and the README’s version, ZIP link and signing status to match the release. Prepare the release notes in a separate file named `notes.md`. Build locally on a Mac from the verified release commit.
 
 ```bash
 /bin/bash scripts/ci-local.sh
@@ -72,7 +72,7 @@ gh release create v0.3.1 PDFView-0.3.1-universal.zip --target "$(git rev-parse H
   --title "PDFView 0.3.1" --notes-file notes.md
 ```
 
-Without a Developer ID the app is ad-hoc signed; the release notes must give the Gatekeeper steps from the README.
+For an ad hoc build, include the first-launch steps from the README in the release notes. After publishing, follow the README download link and verify that the downloaded ZIP matches the local archive.
 
 ## Regenerate the app icon
 
@@ -85,7 +85,7 @@ The script creates all standard iconset sizes in `.build/AppIcon.iconset` and wr
 
 ## Architecture and tests
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the release target and sections still in progress. Swift Testing tests live in `Tests/PDFViewAppTests`. Generate PDF fixtures in test code so tests do not depend on local files.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for document handling, navigation, signing and export. Swift Testing tests live in `Tests/PDFViewAppTests`. Generate PDF fixtures in test code so tests do not depend on local files.
 
 For reader or signing changes, verify the affected flows on a Mac:
 
