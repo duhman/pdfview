@@ -2,10 +2,8 @@
 
 ## Supported versions
 
-| Version | Supported |
-| --- | --- |
-| 1.0.x | yes |
-| older | no |
+Security fixes target the [latest published release of PDFView](https://github.com/duhman/pdfview/releases/latest).
+If you found a problem in an older build, include its version or commit when you report it.
 
 ## Reporting a vulnerability
 
@@ -13,7 +11,7 @@ Please report security issues privately using [GitHub Security Advisories](https
 
 Do not open public issues for exploitable vulnerabilities.
 
-Include:
+Please include the following details in your private report.
 
 - Affected version or commit
 - Steps to reproduce
