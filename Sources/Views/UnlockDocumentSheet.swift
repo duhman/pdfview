@@ -14,7 +14,7 @@ struct UnlockDocumentSheet: View {
     static let openingAnnouncement = "\(title). \(instruction)"
 
     /// Read once the sheet has closed, so VoiceOver users know the password worked and how long the PDF is.
-    static func unlockedAnnouncement(pageCount: Int) -> String {
+    nonisolated static func unlockedAnnouncement(pageCount: Int) -> String {
         "Unlocked, \(pageCount) \(pageCount == 1 ? "page" : "pages")"
     }
 

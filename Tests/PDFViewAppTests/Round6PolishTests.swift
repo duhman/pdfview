@@ -133,6 +133,19 @@ private func stamp(page: Int, in field: SignatureField) -> PDFViewerDocument.Sig
     ) == "Next field: page 4.")
 }
 
+@Test func fieldReviewTargetsTheNextEmptyRectOnThisPageBeforeWrapping() {
+    let filled = field(page: 1)
+    let current = field(page: 1, x: 350)
+    let first = field(page: 0)
+    let next = field(page: 3)
+    let fields = [first, filled, current, next]
+    let stamps = [stamp(page: 1, in: filled)]
+    #expect(SigningFlowLogic.fieldToReveal(fields: fields, placements: stamps, currentPageIndex: 1) == current)
+    #expect(SigningFlowLogic.fieldToReveal(fields: fields, placements: stamps, currentPageIndex: 2) == next)
+    #expect(SigningFlowLogic.fieldToReveal(fields: fields, placements: stamps, currentPageIndex: 4) == first)
+    #expect(SigningFlowLogic.fieldToReveal(fields: [filled], placements: stamps, currentPageIndex: 0) == nil)
+}
+
 @Test func enteringSigningAlsoSaysWhereTheFieldIs() {
     let text = SigningFlowLogic.enteredAnnouncement(
         mode: .fieldPlacement, kind: .signature, fieldLocation: "Next field: page 3."

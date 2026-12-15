@@ -74,6 +74,27 @@ func makeRepresentable(
 }
 
 @MainActor
+@Test func twoPagesWithIdenticalArtworkShareOneDecodedStamp() throws {
+    let document = try ExportFixture.document(mediaBoxes: Array(
+        repeating: CGRect(x: 0, y: 0, width: 400, height: 600), count: 2
+    ))
+    let artwork = try StampArtwork(kind: .initials, pngData: ExportFixture.signature(), signerName: "Tester")
+    let placements = (0 ... 1).map { artwork.placement(pageIndex: $0, bounds: ExportFixture.marker) }
+    let coordinator = makeRepresentable(document: document, placements: placements).makeCoordinator()
+    let pdfView = SigningPDFView(frame: CGRect(x: 0, y: 0, width: 400, height: 600))
+    coordinator.attach(to: pdfView)
+    pdfView.document = document
+    coordinator.updateOverlaysIfNeeded()
+    let stamps = try (0 ... 1).map { index in
+        let page = try #require(document.page(at: index))
+        let overlay = try #require(coordinator.pdfView(pdfView, overlayViewFor: page) as? PageOverlayView)
+        return try #require(overlay.content.stamps.first)
+    }
+    #expect(stamps.map(\.id) == placements.map(\.id))
+    #expect(stamps[0].image === stamps[1].image)
+}
+
+@MainActor
 @Test func documentStateReportsLockStateFirstAndFieldsAfterTheScan() async throws {
     let document = try makeSignableForm()
     let recorder = StateRecorder()

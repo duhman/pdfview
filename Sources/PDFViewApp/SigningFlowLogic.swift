@@ -128,7 +128,7 @@ enum SigningFlowLogic {
         mode == .fieldPlacement && !hasSignatureFields ? .freePlacement : mode
     }
 
-    /// The banner's one-line instruction. Longer hints go to its help tag and to VoiceOver.
+    /// Full placement instructions for the banner's help tag and VoiceOver.
     static func statusText(mode: SigningMode, kind: StampKind = .signature) -> String {
         let instruction = kind == .signature ? "sign" : "place your \(kind.title.lowercased())"
         return switch (mode, kind) {
@@ -150,18 +150,34 @@ enum SigningFlowLogic {
             + "initials every page at once."
     }
 
-    /// Where the next empty signature field is, when none is on the current page; nil when one is on
-    /// screen already or every field holds a stamp.
+    /// Field discovery walks pages in order. Prefer this page, then the next, wrapping once.
+    static func fieldToReveal(
+        fields: [SignatureField],
+        placements: [PDFViewerDocument.SignaturePlacement],
+        currentPageIndex: Int?
+    ) -> SignatureField? {
+        let byPage = Dictionary(grouping: placements, by: \.pageIndex)
+        var first: SignatureField?
+        for field in fields where !StampWorkflow.isFilled(field, by: byPage[field.pageIndex] ?? []) {
+            if field.pageIndex >= (currentPageIndex ?? 0) {
+                return field
+            }
+            if first == nil {
+                first = field
+            }
+        }
+        return first
+    }
+
+    /// Announce the page only when the user needs to leave the current one.
     static func fieldLocationText(
         fields: [SignatureField],
         placements: [PDFViewerDocument.SignaturePlacement],
         currentPageIndex: Int?
     ) -> String? {
-        let emptyPages = fields.filter { !StampWorkflow.isFilled($0, by: placements) }.map(\.pageIndex).sorted()
-        let current = currentPageIndex ?? 0
-        guard !emptyPages.isEmpty, !emptyPages.contains(current) else { return nil }
-        let next = emptyPages.first { $0 > current } ?? emptyPages[0]
-        return "Next field: page \(next + 1)."
+        guard let field = fieldToReveal(fields: fields, placements: placements, currentPageIndex: currentPageIndex),
+              field.pageIndex != (currentPageIndex ?? 0) else { return nil }
+        return "Next field: page \(field.pageIndex + 1)."
     }
 
     /// Why Sign > Place Signature in Next Field is unavailable, or nil when it can be used. It fills

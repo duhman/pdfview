@@ -253,15 +253,24 @@ extension PDFKitView {
         private(set) weak var pdfView: SigningPDFView?
         private var isApplyingZoom = false
         private var overlays: [ObjectIdentifier: PageOverlayView] = [:]
-        private var imageCache: [UUID: CGImage] = [:]
+        private var placementsByPage: [Int: [PDFViewerDocument.SignaturePlacement]] = [:]
+        private var fieldsByPage: [Int: [SignatureField]] = [:]
+        private var imageCache: [Data: CGImage] = [:]
         private var profileImageCache: (data: Data, image: CGImage?)?
         private(set) var signatureFields: [SignatureField] = []
         private var overlayInputs: OverlayInputs?
         private var scanTask: Task<Void, Never>?
+        private var formValueCheckPending = false
         private var reportedFormValues: [FormFieldValue]?
         private(set) var formScan: FormScan?
+        /// Reading order is stable for the scanned document. Keeping it avoids rebuilding and sorting
+        /// every widget whenever a keyboard user moves to the next field.
+        private(set) var formNavigation: [FormNavigationEntry] = []
         /// The widget Next/Previous Form Field last moved to.
         private(set) var lastFormFieldID: ObjectIdentifier?
+        private(set) var lastFormFieldPosition: Int?
+        /// Rejects a deferred PDFKit text-editor click after the user has moved to another field.
+        private(set) var formFieldActivationGeneration = 0
         /// Space and Return activate that widget until another key, a click or a scroll.
         var acceptsFormFieldKeys = false
 
@@ -293,9 +302,9 @@ extension PDFKitView {
             pdfView.isSigning = { [weak self] in self?.parent.signingMode != .idle }
             pdfView.onIdleMouseDown = { [weak self] in
                 self?.selectedPlacementID = nil
-                self?.acceptsFormFieldKeys = false
+                self?.invalidateFormFieldActivation()
             }
-            pdfView.onScrollWheel = { [weak self] in self?.acceptsFormFieldKeys = false }
+            pdfView.onScrollWheel = { [weak self] in self?.invalidateFormFieldActivation() }
             pdfView.keyHandler = { [weak self] event in self?.handleKey(event) ?? false }
             pdfView.onWindowChange = { [weak self] window in
                 self?.parent.onWindow(window)
@@ -351,8 +360,9 @@ extension PDFKitView {
         private func rescanDocument() {
             scanTask?.cancel()
             formScan = nil
-            lastFormFieldID = nil
-            acceptsFormFieldKeys = false
+            formNavigation = []
+            invalidateFormFieldActivation()
+            (lastFormFieldID, lastFormFieldPosition) = (nil, nil)
             reportedFormValues = nil
             signatureFields = []
             let document = pdfView?.document
@@ -366,6 +376,7 @@ extension PDFKitView {
                 let scan = await FormScan.scan(document)
                 guard !Task.isCancelled, !scan.isCancelled, pdfView?.document === document else { return }
                 formScan = scan
+                formNavigation = navigationEntries(from: scan.widgets, in: document)
                 signatureFields = scan.signatureFields
                 let values = scan.values()
                 reportedFormValues = values
@@ -396,8 +407,10 @@ extension PDFKitView {
 
         /// PDFKit commits a widget's value after the event that changed it, so read it on the next turn.
         private func scheduleFormValueCheck() {
-            guard formScan?.widgets.isEmpty == false else { return }
+            guard !formValueCheckPending, formScan?.widgets.isEmpty == false else { return }
+            formValueCheckPending = true
             DispatchQueue.main.async { [weak self] in
+                self?.formValueCheckPending = false
                 self?.checkFormValues()
             }
         }
@@ -408,51 +421,17 @@ extension PDFKitView {
             parent.onFormValuesChange(values)
         }
 
-        // MARK: Form field navigation
+        private func invalidateFormFieldActivation() {
+            acceptsFormFieldKeys = false
+            formFieldActivationGeneration += 1
+        }
 
-        /// Reveals the next (or previous) editable widget and starts editing it when it is a text field.
-        /// Returns what VoiceOver should say, or nil when the document has no editable form fields.
-        func moveToFormField(forward: Bool) -> String? {
-            guard let pdfView, let document = pdfView.document, let widgets = formScan?.widgets else { return nil }
-            let located = widgets.compactMap { widget -> (PDFAnnotation, PDFPage, Int)? in
-                guard let page = widget.page else { return nil }
-                let index = document.index(for: page)
-                return index == NSNotFound ? nil : (widget, page, index)
-            }
-            let fields = located.map { widget, _, pageIndex in
-                FormFieldNavigation.Field(
-                    pageIndex: pageIndex,
-                    bounds: widget.bounds,
-                    name: FormFieldNavigation.name(of: widget),
-                    kind: FormFieldNavigation.kind(of: widget),
-                    isReadOnly: widget.isReadOnly
-                )
-            }
-            let order = FormFieldNavigation.readingOrder(fields)
-            let current = order.firstIndex { ObjectIdentifier(located[$0].0) == lastFormFieldID }
-            guard let position = FormFieldNavigation.adjacentPosition(
-                after: current,
-                count: order.count,
-                forward: forward
-            ) else { return nil }
-
-            let (widget, page, _) = located[order[position]]
-            let field = fields[order[position]]
-            lastFormFieldID = ObjectIdentifier(widget)
-            pdfView.go(to: widget.bounds.insetBy(dx: -40, dy: -40), on: page)
-            // A text field gets the keyboard itself; any other field takes Space and Return from here.
-            acceptsFormFieldKeys = field.kind != .text
-            if field.kind == .text {
-                // Once it has scrolled into view.
-                DispatchQueue.main.async { [weak pdfView] in
-                    pdfView?.clickWidget(widget, on: page)
-                }
-            } else if pdfView.window?.firstResponder !== pdfView {
-                // Ends any text edit (committing it) so Space and Return reach `handleFormFieldKey`
-                // instead of typing into the text field the user just left.
-                pdfView.window?.makeFirstResponder(pdfView)
-            }
-            return FormFieldNavigation.announcement(for: field, state: FormFieldNavigation.spokenState(of: widget))
+        func selectFormField(at position: Int) -> FormNavigationEntry {
+            let entry = formNavigation[position]
+            lastFormFieldPosition = position
+            lastFormFieldID = entry.id
+            formFieldActivationGeneration += 1
+            return entry
         }
 
         // MARK: Zoom
@@ -496,6 +475,16 @@ extension PDFKitView {
                 fields: signatureFields
             )
             guard inputs != overlayInputs else { return }
+            if inputs.placements != overlayInputs?.placements {
+                placementsByPage = Dictionary(grouping: inputs.placements, by: \.pageIndex)
+                if !imageCache.isEmpty {
+                    let active = Set(inputs.placements.lazy.map(\.signaturePNGData))
+                    imageCache = imageCache.filter { active.contains($0.key) }
+                }
+            }
+            if inputs.fields != overlayInputs?.fields {
+                fieldsByPage = Dictionary(grouping: inputs.fields, by: \.pageIndex)
+            }
             overlayInputs = inputs
             refreshOverlays()
         }
@@ -509,8 +498,7 @@ extension PDFKitView {
         private func content(for page: PDFPage?) -> PageOverlayView.Content {
             guard let page, let pageIndex = index(of: page) else { return PageOverlayView.Content() }
 
-            let stamps = parent.signaturePlacements
-                .filter { $0.pageIndex == pageIndex }
+            let stamps = (placementsByPage[pageIndex] ?? [])
                 .compactMap { placement -> PageOverlayView.Stamp? in
                     guard let image = image(for: placement) else { return nil }
                     return PageOverlayView.Stamp(
@@ -528,7 +516,7 @@ extension PDFKitView {
                 stamps: stamps,
                 selectedID: selectedPlacementID,
                 signingMode: parent.signingMode,
-                fields: isSigning ? signatureFields.filter { $0.pageIndex == pageIndex }.map(\.bounds) : [],
+                fields: isSigning ? fieldsByPage[pageIndex]?.map(\.bounds) ?? [] : [],
                 ghostImage: isSigning ? profileImage() : nil,
                 ghostWidth: parent.stampWidth
             )
@@ -542,7 +530,7 @@ extension PDFKitView {
                 bounds: bounds,
                 cropBox: page?.bounds(for: .cropBox) ?? bounds,
                 rotation: page?.rotation ?? 0,
-                fields: signatureFields,
+                fields: fieldsByPage[placement.pageIndex] ?? [],
                 kind: placement.kind,
                 dateText: placement.dateText
             )
@@ -555,7 +543,7 @@ extension PDFKitView {
                 pageIndex: pageIndex,
                 cropBox: page?.bounds(for: .cropBox) ?? bounds,
                 rotation: page?.rotation ?? 0,
-                fields: signatureFields
+                fields: fieldsByPage[pageIndex] ?? []
             )
         }
 
@@ -565,7 +553,8 @@ extension PDFKitView {
         }
 
         private func image(for placement: PDFViewerDocument.SignaturePlacement) -> CGImage? {
-            if let cached = imageCache[placement.id] {
+            // Initials repeated on hundreds of pages have independent IDs but share one PNG.
+            if let cached = imageCache[placement.signaturePNGData] {
                 return cached
             }
             let image = NSImage(data: placement.signaturePNGData)?.cgImage(
@@ -573,7 +562,7 @@ extension PDFKitView {
                 context: nil,
                 hints: nil
             )
-            imageCache[placement.id] = image
+            imageCache[placement.signaturePNGData] = image
             return image
         }
 
@@ -589,6 +578,9 @@ extension PDFKitView {
         }
 
         fileprivate func makeOverlay(for page: PDFPage) -> PageOverlayView {
+            if overlayInputs == nil {
+                updateOverlaysIfNeeded()
+            }
             let overlay = PageOverlayView(page: page)
             overlay.delegate = self
             overlay.content = content(for: page)
@@ -773,8 +765,7 @@ final class SigningPDFView: PDFView {
 
     /// PDFKit has no API to start editing a widget, so this clicks its centre. The press goes straight
     /// to PDFKit rather than through the window; the release is queued for PDFKit's tracking loop.
-    /// Hit-target guards are tested on macOS 27.2. Opening the native editor is unverified on screen
-    /// on macOS 14.2, 15, 26 and 27; run CONTRIBUTING's widget-navigation check on each supported version.
+    /// Keep the native editor check in CONTRIBUTING alongside the automated hit-target tests.
     func clickWidget(_ widget: PDFAnnotation, on page: PDFPage) {
         guard let window, let point = widgetClickPoint(widget, on: page) else { return }
         let events = [NSEvent.EventType.leftMouseDown, .leftMouseUp].compactMap { type in

@@ -72,29 +72,29 @@ import Testing
 
 // MARK: Read-only form fields
 
-@Test func readingOrderSkipsReadOnlyFields() {
-    let fields = [
-        FormFieldNavigation.Field(
-            pageIndex: 0,
-            bounds: CGRect(x: 0, y: 700, width: 10, height: 10),
-            name: "A",
-            kind: .text
-        ),
-        FormFieldNavigation.Field(
-            pageIndex: 0,
-            bounds: CGRect(x: 0, y: 500, width: 10, height: 10),
-            name: "Locked",
-            kind: .checkbox,
-            isReadOnly: true
-        ),
-        FormFieldNavigation.Field(
-            pageIndex: 0,
-            bounds: CGRect(x: 0, y: 300, width: 10, height: 10),
-            name: "B",
-            kind: .text
-        ),
-    ]
-    #expect(FormFieldNavigation.readingOrder(fields).map { fields[$0].name } == ["A", "B"])
+@MainActor
+@Test func readingOrderSkipsReadOnlyFields() async throws {
+    let document = try makeTextThenCheckboxForm()
+    let page = try #require(document.page(at: 0))
+    let locked = try #require(page.annotations.first { $0.fieldName == "Agree" })
+    locked.isReadOnly = true
+    let recorder = StateRecorder()
+    let coordinator = makeRepresentable(document: document, recorder: recorder).makeCoordinator()
+    let pdfView = SigningPDFView(frame: CGRect(x: 0, y: 0, width: 400, height: 600))
+    coordinator.attach(to: pdfView)
+    pdfView.document = document
+    coordinator.documentDidChange(document)
+    for _ in 0 ..< 200 where recorder.states.last?.formValues == nil {
+        await Task.yield()
+    }
+    try #require(recorder.states.last?.formValues != nil)
+    #expect(coordinator.moveToFormField(forward: false) == "Name, text field, page 1")
+    #expect(coordinator.moveToFormField(forward: true) == "Name, text field, page 1")
+    locked.isReadOnly = false
+    #expect(coordinator.moveToFormField(forward: true) == "Agree, checkbox, unchecked, page 1")
+    page.removeAnnotation(locked)
+    #expect(coordinator.moveToFormField(forward: false) == "Name, text field, page 1")
+    #expect(coordinator.moveToFormField(forward: true) == "Name, text field, page 1")
 }
 
 @Test func aDocumentWithOnlyReadOnlyFieldsSaysThereIsNothingToFillIn() {
