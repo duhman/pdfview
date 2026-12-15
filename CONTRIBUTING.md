@@ -66,10 +66,10 @@ Build the release locally on a Mac from the verified release commit. Update the 
 
 ```bash
 /bin/bash scripts/ci-local.sh
-ARCHES="arm64 x86_64" VERSION="0.3.0" BUILD_NUMBER="5" /bin/bash ./build_app.sh release
-ditto -c -k --keepParent PDFView.app PDFView-0.3.0-universal.zip
-gh release create v0.3.0 PDFView-0.3.0-universal.zip --target "$(git rev-parse HEAD)" \
-  --title "PDFView 0.3.0" --notes-file notes.md
+ARCHES="arm64 x86_64" VERSION="0.3.1" BUILD_NUMBER="6" /bin/bash ./build_app.sh release
+ditto -c -k --keepParent PDFView.app PDFView-0.3.1-universal.zip
+gh release create v0.3.1 PDFView-0.3.1-universal.zip --target "$(git rev-parse HEAD)" \
+  --title "PDFView 0.3.1" --notes-file notes.md
 ```
 
 Without a Developer ID the app is ad-hoc signed; the release notes must give the Gatekeeper steps from the README.
