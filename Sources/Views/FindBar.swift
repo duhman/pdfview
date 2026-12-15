@@ -1,9 +1,8 @@
 import SwiftUI
 
 struct FindBar: View {
-    let find: FindController
+    @Bindable var find: FindController
     let onEscape: () -> Void
-    @FocusState private var focused: Bool
 
     /// What VoiceOver hears when the result changes: nothing while matches are still arriving, then
     /// the count, then the position after each Next or Previous.
@@ -14,39 +13,133 @@ struct FindBar: View {
     }
 
     var body: some View {
-        HStack {
-            TextField("Find in document", text: Binding(get: { find.state.query }, set: find.search))
-                .textFieldStyle(.roundedBorder)
-                .focused($focused)
-                .onSubmit { find.advance() }
-                .accessibilityLabel("Find in document")
-            Text(find.state.matchText)
+        HStack(spacing: 8) {
+            Toggle(isOn: $find.showsResults) {
+                Label("Results", systemImage: "list.bullet")
+            }
+            .toggleStyle(.button)
+            .help(find.showsResults ? "Hide search results" : "Show search results in the sidebar")
+
+            FindField(find: find, onEscape: onEscape)
+                .frame(minWidth: 120, maxWidth: .infinity)
+            Toggle("Aa", isOn: $find.matchesCase)
+                .toggleStyle(.button)
+                .accessibilityLabel("Match case")
+                .help("Match uppercase and lowercase letters exactly")
+
+            // Reserve space for progress so typing never changes the width of the field.
+            Text(find.state.statusText)
                 .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .frame(minWidth: 90)
+                .padding(.leading, 14)
+                .overlay(alignment: .leading) {
+                    if find.state.isSearching, !find.state.isEmpty {
+                        ProgressView().controlSize(.mini)
+                    }
+                }
                 .accessibilityLabel("Find matches")
-                .accessibilityValue(find.state.matchText)
-            if find.state.isSearching {
-                ProgressView().controlSize(.small).accessibilityLabel("Searching document")
+                .accessibilityValue(find.state.statusText)
+                .accessibilityHidden(find.state.query.isEmpty)
+
+            ControlGroup {
+                Button { find.advance(backwards: true) } label: {
+                    Label("Previous Match", systemImage: "chevron.up")
+                }
+                .help("Previous Match (⇧⌘G)")
+                Button { find.advance() } label: {
+                    Label("Next Match", systemImage: "chevron.down")
+                }
+                .help("Next Match (⌘G)")
             }
-            Button { find.advance(backwards: true) } label: {
-                Label("Previous Match", systemImage: "chevron.up")
-            }
+            .labelStyle(.iconOnly)
+            .fixedSize()
             .disabled(find.state.isEmpty)
-            Button { find.advance() } label: {
-                Label("Next Match", systemImage: "chevron.down")
-            }
-            .disabled(find.state.isEmpty)
-            Button("Done", action: find.close)
+            Button("Done", action: onEscape)
+                .help("Close Find (Esc)")
         }
-        .labelStyle(.iconOnly)
-        .padding(8)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
         .background(.bar)
-        .onAppear { focused = true }
-        .onChange(of: find.focusRequest) { _, _ in focused = true }
+        .overlay(alignment: .bottom) { Divider() }
         .onChange(of: Self.announcement(for: find.state)) { _, message in
-            if let message {
-                StampAccessibility.announce(message, in: NSApp.keyWindow, priority: .medium)
+            if let message, let window = find.window, window.isKeyWindow {
+                StampAccessibility.announce(message, in: window, priority: .medium)
             }
         }
         .onExitCommand(perform: onEscape)
+    }
+}
+
+/// SwiftUI can deliver onAppear before the field is in the responder chain. Hand the request
+/// to the actual field editor once the window has installed it, including on repeated Command-F.
+private struct FindField: NSViewRepresentable {
+    let find: FindController
+    let onEscape: () -> Void
+
+    func makeNSView(context _: Context) -> DocumentSearchField {
+        let field = DocumentSearchField()
+        field.placeholderString = "Find in document"
+        field.setAccessibilityLabel("Find in document")
+        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        field.delegate = field
+        field.target = field
+        field.action = #selector(DocumentSearchField.queryChanged)
+        field.sendsSearchStringImmediately = true
+        return field
+    }
+
+    func updateNSView(_ field: DocumentSearchField, context _: Context) {
+        field.find = find
+        field.onEscape = onEscape
+        if field.stringValue != find.state.query, field.currentEditor() == nil {
+            field.stringValue = find.state.query
+        }
+        field.requestFocus(find.focusRequest)
+    }
+}
+
+final class DocumentSearchField: NSSearchField, NSSearchFieldDelegate {
+    weak var find: FindController?
+    var onEscape: (() -> Void)?
+    private var lastRequest: Int?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let find, window != nil {
+            requestFocus(find.focusRequest)
+        }
+    }
+
+    func requestFocus(_ request: Int) {
+        guard lastRequest != request, window != nil else { return }
+        lastRequest = request
+        DispatchQueue.main.async { [weak self] in
+            guard let self, find?.isVisible == true, lastRequest == request, let window else { return }
+            if window.makeFirstResponder(self) {
+                selectText(nil)
+            }
+        }
+    }
+
+    @objc func queryChanged() {
+        guard let find, find.state.query != stringValue else { return }
+        find.search(stringValue, asYouType: true)
+    }
+
+    func control(
+        _: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector
+    ) -> Bool {
+        guard !textView.hasMarkedText() else { return false }
+        switch commandSelector {
+        case #selector(NSResponder.cancelOperation(_:)):
+            onEscape?()
+        case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)):
+            find?.advance(backwards: NSApp.currentEvent?.modifierFlags.contains(.shift) == true)
+        default:
+            return false
+        }
+        return true
     }
 }

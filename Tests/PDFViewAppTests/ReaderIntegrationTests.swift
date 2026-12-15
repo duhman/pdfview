@@ -5,6 +5,39 @@ import Testing
 
 @MainActor
 struct ReaderIntegrationTests {
+    @Test func forwardKeepsTheFullyVisibleLastPageAndItsStampTarget() async throws {
+        let document = try ExportFixture.document(mediaBoxes: Array(
+            repeating: CGRect(x: 0, y: 0, width: 400, height: 600), count: 8
+        ))
+        let view = SigningPDFView(frame: CGRect(x: 0, y: 0, width: 500, height: 520))
+        let window = NSWindow(contentRect: view.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = view
+        let viewer = PDFViewerProxy()
+        let coordinator = makeRepresentable(document: document, recorder: StateRecorder()).makeCoordinator()
+        viewer.bind(view, coordinator: coordinator)
+        view.document = document
+        view.autoScales = false
+        view.scaleFactor = 0.75
+        let reader = ReaderController()
+        reader.attach(to: view, fileURL: nil)
+        defer { reader.detach() }
+        try await waitUntil { reader.pageCount == 8 }
+        #expect(reader.zoomPercent == 75)
+        reader.go(to: 7)
+        try await waitUntil { reader.canGoBack }
+        view.goBack(nil)
+        try await waitUntil { reader.canGoForward }
+        #expect(reader.pageIndex == 0)
+        view.goForward(nil)
+        try await waitUntil { !reader.canGoForward }
+        #expect(reader.pageIndex == 7)
+        #expect(viewer.currentPageIndex == 7)
+        #expect(!reader.canGoNext)
+        reader.turnPage(forward: false)
+        try await waitUntil { reader.pageIndex == 6 }
+        #expect(viewer.currentPageIndex == 6)
+    }
+
     @Test func asynchronousFindHighlightsWrapsAndClears() async throws {
         let document = try ExportFixture.document(mediaBoxes: Array(
             repeating: CGRect(x: 0, y: 0, width: 400, height: 600), count: 3

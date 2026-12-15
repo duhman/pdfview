@@ -7,6 +7,7 @@ import Observation
 @Observable
 final class TransientNotice {
     private(set) var text: String?
+    private(set) var isSuccess = false
     private let duration: Duration
     /// Each message gets its own number, so an older message's timer cannot clear a newer one.
     private var generation = 0
@@ -19,10 +20,11 @@ final class TransientNotice {
     static let instructionDuration: Duration = .seconds(8)
 
     /// Shows `text` for `duration`, or for the notice's default when nil.
-    func show(_ text: String, for duration: Duration? = nil) {
+    func show(_ text: String, for duration: Duration? = nil, isSuccess: Bool = false) {
         generation += 1
         let shown = generation
         self.text = text
+        self.isSuccess = isSuccess
         Task { [weak self, duration = duration ?? self.duration] in
             try? await Task.sleep(for: duration)
             guard let self, generation == shown else { return }

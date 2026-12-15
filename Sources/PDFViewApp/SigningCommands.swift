@@ -61,6 +61,8 @@ enum MenuShortcuts {
 
     // View and Go menus.
     static let toggleSidebar = KeyboardShortcut("s", modifiers: [.command, .control])
+    static let back = KeyboardShortcut("[", modifiers: .command)
+    static let forward = KeyboardShortcut("]", modifiers: .command)
     static let nextPage = KeyboardShortcut(.downArrow, modifiers: [.option])
     static let previousPage = KeyboardShortcut(.upArrow, modifiers: [.option])
     static let firstPage = KeyboardShortcut(.upArrow, modifiers: [.command, .option])
@@ -88,7 +90,7 @@ enum MenuShortcuts {
             toggleSigning, placeSignature, placeInitials, placeDate, placeInNextField, placeOnCurrentPage,
             placeInitialsOnEveryPage,
             selectNextStamp, selectPreviousStamp, saveSignedCopy, shareSignedCopy, showSignedCopyInFinder,
-            toggleSidebar, nextPage, previousPage,
+            toggleSidebar, back, forward, nextPage, previousPage,
             firstPage, lastPage, goToPage, nextFormField, previousFormField, activateFormField, actualSize, zoomToFit,
             fitWidth, zoomIn, zoomOut,
         ]

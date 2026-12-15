@@ -1,29 +1,28 @@
 # PDFView
 
-A full native Mac PDF reader with private, offline visual signing.
+Read PDFs, fill forms, and sign a separate copy on your Mac.
 
-- Native and fast, built with SwiftUI and Apple's PDFKit.
-- Sign into the PDF's own signature fields or anywhere on a page, then move and resize your signature.
-- Save a flattened signed copy that keeps page sizes, rotation, links, bookmarks, document info, form entries, and existing annotations such as another party’s signature.
-- Private: no network access, cloud services, or telemetry; your saved signature stays only on this Mac.
+- Search for a phrase, skim matching lines, and jump back to where you were.
+- Draw, type, or import a signature. Sign a field, initial every page, or add today’s date.
+- Save a flattened copy with your form entries, page sizes, rotation, links, bookmarks, and existing visible signatures.
+- PDFView uses SwiftUI and Apple’s PDFKit. It runs offline with no network entitlement or telemetry. Saved signatures stay on your Mac.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/signing-dark.png">
   <img src="docs/images/signing-light.png" alt="PDFView with a three-page service agreement open, the page thumbnails in the sidebar, and a signature placed in the PDF's signature field on page 3." width="800">
 </picture>
 
-## Why PDFView instead of Preview
+## Signing a document
 
-- Initial every page in one step: Sign > Place Initials on Every Page (⌥⌘I), undone as a single change.
-- Stamp today’s date, formatted for your locale, beside your signature.
-- The PDF’s signature fields are detected, and Place Signature in Next Field (⌥⌘N) fills them in order.
-- A PDF you unlock with its password stays protected: by default the signed copy keeps that password and the PDF’s print and copy restrictions.
-- The original file is never overwritten; signing always produces a separate signed copy.
-- Full keyboard and VoiceOver support for reading, signing and filling in forms.
+1. Choose **Sign > Place Signature**. Create a signature if you haven’t saved one yet.
+2. If the PDF has signature fields, choose **Show Field on Page…** to inspect an empty one, then click it to sign. Otherwise click anywhere on the page.
+3. Choose **File > Save Signed Copy…** (⇧⌘E). The original stays untouched. For PDFs you unlock with a password, the copy keeps the password and print and copy restrictions by default.
+
+To initial a document, choose **Sign > Place Initials on Every Page** (⌥⌘I). One Undo removes the whole batch.
 
 ## Install
 
-Requires **macOS 14.2 or later**. Download the universal ZIP for Apple silicon and Intel from the [latest release](https://github.com/duhman/pdfview/releases/latest), unzip it, and move `PDFView.app` to Applications. The features below are in version 0.2.2 and later.
+Requires **macOS 14.2 or later**. Download the universal ZIP for Apple silicon and Intel from the [latest release](https://github.com/duhman/pdfview/releases/latest), unzip it, and move `PDFView.app` to Applications. This guide covers version 0.3.0.
 
 The downloadable build is ad-hoc signed and not notarized. For the first launch:
 
@@ -48,13 +47,15 @@ duti -s com.bigmac.pdfview com.adobe.pdf all
 
 - Page indicator with PDF page labels and a validated Go to Page sheet.
 - A native sidebar with page thumbnails and, when the PDF has an outline, an Outline tab that selects the current section.
-- Asynchronous text search with match highlights and previous/next navigation; VoiceOver hears the result and each move.
+- Press ⌘F and type to search. **Aa** matches case. **Results** shows page numbers and matching lines in the sidebar. PDFs that restrict copying show only page numbers.
+- Use Return or ⇧Return in the Find field to step through matches. VoiceOver announces the final count and each move. Escape restores the previous sidebar and returns focus to the PDF.
+- Use **Go > Back** and **Forward** to revisit locations. In a narrow window, these commands stay in **Go** and the zoom controls move into the percentage menu.
 - Unlock password-protected PDFs with secure entry; cancel keeps the locked reader open with an Unlock banner.
 - Move between form fields with Go > Next/Previous Form Field, which reads each field’s name, kind and state; text fields open for typing, and Go > Activate Form Field (or Space or Return) toggles checkboxes and radio buttons and opens pop-up and list choices.
 - Print the PDF with any placed stamps included; document print permissions are respected.
 - Remember your page, scroll position and zoom for the 200 most recently read file paths.
 - Single-page and two-page layouts, continuous scrolling, and full screen.
-- Actual Size, Zoom to Fit (the whole current page), Fit Width, and manual zoom.
+- The zoom menu shows the current percentage. Choose a preset, **Zoom to Fit** for the whole page, **Fit Width**, or **Actual Size**.
 
 ### Sign offline
 
@@ -100,12 +101,14 @@ Help > Keyboard Shortcuts shows this list in the app, generated from the menus.
 | ⇧⌘R | Show Signed Copy in Finder |
 | Esc | Cancel an export, finish signing, close Find, deselect a stamp, or close the saved banner, in that order (in the Find field, closes Find first) |
 | ⌃⌘S | Show/Hide Sidebar |
+| ⌘[ / ⌘] | Back / Forward |
 | ⌥⌘G | Go to Page… |
 | ⌥↓ / ⌥↑ | Next / Previous Page |
 | ⌥⌘↑ / ⌥⌘↓ | First / Last Page (Option-arrows page even while a stamp is selected) |
 | ⌥⌘→ / ⌥⌘← | Next / Previous Form Field |
 | ⌥⌘↩, or Space / Return on the field just moved to | Activate Form Field: toggle a checkbox or radio button, choose from a pop-up or list, edit a text field |
-| ⌘F | Find |
+| ⌘F | Open Find or select the current query |
+| Return / ⇧Return | Next / previous match while typing in Find |
 | ⌘G / ⇧⌘G | Next / Previous Match |
 | ⌃⌘F | Enter/Exit Full Screen |
 | ⇧⌘P | Page Setup… |
@@ -147,8 +150,8 @@ Local builds use ad-hoc signing (`SIGNING_IDENTITY=-`) by default. With a Develo
 SIGNING_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
 NOTARIZE=true \
 NOTARY_PROFILE="your-notary-profile" \
-VERSION="0.2.2" \
-BUILD_NUMBER="1" \
+VERSION="0.3.0" \
+BUILD_NUMBER="5" \
 /bin/bash ./build_app.sh release
 ```
 

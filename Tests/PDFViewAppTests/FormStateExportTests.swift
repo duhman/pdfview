@@ -62,7 +62,9 @@ struct FormStateExportTests {
         }
         #expect(exported.placements == model.signaturePlacements)
         #expect(exported.formValues.first?.stringValue == "Baseline value")
-        #expect(!exported.matches(placements: livePlacements, formValues: FormScan.capture(source)?.values()))
+        let baseline = try #require(model.formBaseline)
+        #expect(baseline.values() == FormScan.capture(source)?.values())
+        #expect(!exported.matches(placements: livePlacements, formValues: baseline.values()))
         #expect(!exported.matches(placements: exported.placements, formValues: nil))
         #expect(exported.matches(placements: exported.placements, formValues: exported.formValues))
         let guardForClose = DocumentCloseGuard()
@@ -70,7 +72,7 @@ struct FormStateExportTests {
             SigningFlowLogic.unsavedWork(
                 placements: livePlacements,
                 exported: exported.placements,
-                formValues: FormScan.capture(source)?.values(),
+                formValues: baseline.values(),
                 savedFormValues: exported.formValues
             )
         }

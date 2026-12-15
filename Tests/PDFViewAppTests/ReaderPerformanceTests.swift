@@ -5,6 +5,31 @@ import Testing
 
 @MainActor
 struct ReaderPerformanceTests {
+    @Test func nestedOutlineOnTheSamePageUsesTheLastDestinationAndClearsOnDetach() throws {
+        let document = try ExportFixture.document()
+        let root = PDFOutline()
+        let chapter = PDFOutline()
+        let section = PDFOutline()
+        let page = try #require(document.page(at: 0))
+        chapter.destination = PDFDestination(page: page, at: CGPoint(x: 0, y: 550))
+        section.destination = PDFDestination(page: page, at: CGPoint(x: 0, y: 300))
+        chapter.insertChild(section, at: 0)
+        root.insertChild(chapter, at: 0)
+        document.outlineRoot = root
+        let view = PDFView(frame: CGRect(x: 0, y: 0, width: 500, height: 400))
+        view.document = document
+        let reader = ReaderController()
+        reader.attach(to: view, fileURL: nil)
+        reader.refresh()
+        reader.refresh()
+        #expect(reader.currentOutlineID == ObjectIdentifier(section))
+        reader.detach()
+        #expect(reader.outline.isEmpty)
+        #expect(reader.pageIndex == nil)
+        #expect(reader.currentOutlineID == nil)
+        #expect(!reader.canGoBack && !reader.canGoForward)
+    }
+
     @Test func observesOnlyThePDFScrollViewAndReleasesOnDetach() async throws {
         let view = PDFView(frame: CGRect(x: 0, y: 0, width: 500, height: 400))
         view.document = try ExportFixture.document()

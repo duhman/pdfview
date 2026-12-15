@@ -5,7 +5,7 @@ struct ReadingPosition: Codable, Equatable {
     var pageIndex: Int
     var x: Double
     var y: Double
-    /// Nil means Zoom to Fit.
+    /// Nil means PDFKit auto-scaling (Fit Width in single-page continuous mode).
     var scale: Double?
 
     var isValid: Bool {

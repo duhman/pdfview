@@ -303,23 +303,32 @@ private func initials(page: Int, bounds: CGRect) -> PDFViewerDocument.SignatureP
 @MainActor
 @Test func initialsOnEveryPageUndoAsOneStep() {
     var document = PDFViewerDocument()
+    let existing = initials(page: 0, bounds: CGRect(x: 70, y: 60, width: 60, height: 20))
+    document.addSignaturePlacement(existing)
+    var writes = 0
     let undoManager = UndoManager()
     undoManager.groupsByEvent = false
     let editor = SignaturePlacementEditor()
-    editor.document = Binding(get: { document }, set: { document = $0 })
+    editor.document = Binding(get: { document }, set: {
+        writes += 1
+        document = $0
+    })
     editor.undoManager = undoManager
-    let batch = (0 ..< 3).map { initials(page: $0, bounds: CGRect(x: 10, y: 10, width: 60, height: 20)) }
+    let batch = (1 ... 300).map { initials(page: $0, bounds: CGRect(x: 10, y: 10, width: 60, height: 20)) }
 
     undoManager.beginUndoGrouping()
     editor.add(batch, actionName: StampWorkflow.everyPageActionName)
     undoManager.endUndoGrouping()
-    #expect(document.signaturePlacements == batch)
+    #expect(writes == 1)
+    #expect(document.signaturePlacements == [existing] + batch)
     #expect(undoManager.undoActionName == "Place Initials on Every Page")
 
     undoManager.undo()
-    #expect(document.signaturePlacements.isEmpty)
+    #expect(writes == 2)
+    #expect(document.signaturePlacements == [existing])
     undoManager.redo()
-    #expect(document.signaturePlacements.count == 3)
+    #expect(writes == 3)
+    #expect(document.signaturePlacements == [existing] + batch)
 }
 
 // MARK: Deleting saved profiles
@@ -558,10 +567,10 @@ private func contrastOnWhite(_ color: NSColor) throws -> CGFloat {
     #expect(FindBar.announcement(for: state) == nil)
 
     let generation = state.begin("lease")
-    state.receiveMatch(generation: generation)
+    state.foundMatches(1, generation: generation)
     // Matches arrive one by one; nothing is spoken until the count is final.
     #expect(FindBar.announcement(for: state) == nil)
-    state.receiveMatch(generation: generation)
+    state.foundMatches(2, generation: generation)
     state.finish(generation: generation)
     #expect(FindBar.announcement(for: state) == "Match 1 of 2")
 

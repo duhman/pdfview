@@ -4,13 +4,95 @@ import AppKit
 /// Keyboard activation of the form field Next/Previous Form Field moved to: checkboxes and radio
 /// buttons toggle, pop-ups and lists open a menu of their choices, text fields start editing.
 extension PDFKitView.Coordinator {
+    struct FormNavigationEntry {
+        let widget: PDFAnnotation
+        let page: PDFPage
+        let field: FormFieldNavigation.Field
+
+        var id: ObjectIdentifier {
+            ObjectIdentifier(widget)
+        }
+    }
+
+    func navigationEntries(
+        from widgets: [PDFAnnotation], in document: PDFDocument
+    ) -> [FormNavigationEntry] {
+        let entries = widgets.compactMap { widget -> FormNavigationEntry? in
+            guard let page = widget.page else { return nil }
+            let pageIndex = document.index(for: page)
+            guard pageIndex != NSNotFound else { return nil }
+            return FormNavigationEntry(
+                widget: widget,
+                page: page,
+                field: FormFieldNavigation.Field(
+                    pageIndex: pageIndex,
+                    bounds: widget.bounds,
+                    name: FormFieldNavigation.name(of: widget),
+                    kind: FormFieldNavigation.kind(of: widget)
+                )
+            )
+        }
+        return entries.sorted { FormFieldNavigation.readingOrder($0.field, $1.field) }
+    }
+
+    private func nextFormFieldPosition(forward: Bool) -> Int? {
+        var position = lastFormFieldPosition
+        for _ in formNavigation.indices {
+            guard let index = FormFieldNavigation.adjacentPosition(
+                after: position, count: formNavigation.count, forward: forward
+            ) else { break }
+            position = index
+            // Read-only state can change after the initial scan, so keep skipping it at navigation time.
+            let entry = formNavigation[index]
+            if entry.widget.page === entry.page, !entry.widget.isReadOnly {
+                return index
+            }
+        }
+        return nil
+    }
+
+    private func currentFormNavigationEntry() -> FormNavigationEntry? {
+        guard let lastFormFieldPosition, formNavigation.indices.contains(lastFormFieldPosition) else { return nil }
+        let entry = formNavigation[lastFormFieldPosition]
+        guard lastFormFieldID == entry.id, entry.widget.page === entry.page else { return nil }
+        return entry
+    }
+
+    private func startEditing(_ entry: FormNavigationEntry) {
+        let generation = formFieldActivationGeneration
+        DispatchQueue.main.async { [weak self, weak pdfView] in
+            guard let self, formFieldActivationGeneration == generation, lastFormFieldID == entry.id,
+                  entry.widget.page === entry.page, !entry.widget.isReadOnly else { return }
+            pdfView?.clickWidget(entry.widget, on: entry.page)
+        }
+    }
+
+    /// Reveals the next (or previous) editable widget and starts editing it when it is a text field.
+    /// Returns what VoiceOver should say, or nil when the document has no editable form fields.
+    func moveToFormField(forward: Bool) -> String? {
+        guard let pdfView, let position = nextFormFieldPosition(forward: forward) else { return nil }
+        let entry = selectFormField(at: position)
+        pdfView.go(to: entry.widget.bounds.insetBy(dx: -40, dy: -40), on: entry.page)
+        // A text field gets the keyboard itself; any other field takes Space and Return from here.
+        acceptsFormFieldKeys = entry.field.kind != .text
+        if entry.field.kind == .text {
+            // Once it has scrolled into view.
+            startEditing(entry)
+        } else if pdfView.window?.firstResponder !== pdfView {
+            // Ends any text edit (committing it) so Space and Return reach `handleFormFieldKey`
+            // instead of typing into the text field the user just left.
+            pdfView.window?.makeFirstResponder(pdfView)
+        }
+        return FormFieldNavigation.announcement(
+            for: entry.field,
+            state: FormFieldNavigation.spokenState(of: entry.widget)
+        )
+    }
+
     /// The scanned widget Next/Previous Form Field last moved to.
     private var currentFormField: (widget: PDFAnnotation, page: PDFPage, pageIndex: Int)? {
-        guard let document = pdfView?.document, let widgets = formScan?.widgets,
-              let widget = widgets.first(where: { ObjectIdentifier($0) == lastFormFieldID }),
-              let page = widget.page else { return nil }
-        let index = document.index(for: page)
-        return index == NSNotFound ? nil : (widget, page, index)
+        guard let entry = currentFormNavigationEntry() else { return nil }
+        return (entry.widget, entry.page, entry.field.pageIndex)
     }
 
     /// Changes the current field, or says why it cannot. Nil when nothing needs saying (a choice
@@ -38,9 +120,8 @@ extension PDFKitView.Coordinator {
             return chooseValue(for: widget, on: page)
         case .edit:
             // Once it has scrolled into view, as Next Form Field does.
-            DispatchQueue.main.async { [weak pdfView] in
-                pdfView?.clickWidget(widget, on: page)
-            }
+            guard let entry = currentFormNavigationEntry(), entry.widget === widget else { return nil }
+            startEditing(entry)
             return .changed("Editing \(name ?? "text field")")
         case .unavailable:
             return .unavailable(FormFieldNavigation.unavailableMessage(name: name, kind: kind))

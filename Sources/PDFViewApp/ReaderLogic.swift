@@ -57,6 +57,14 @@ struct FindState {
         "\(currentIndex.map { $0 + 1 } ?? 0) of \(count)"
     }
 
+    var statusText: String {
+        guard !query.isEmpty else { return "" }
+        if isEmpty {
+            return isSearching ? "Searching…" : "No matches"
+        }
+        return matchText
+    }
+
     mutating func begin(_ query: String) -> Int {
         generation += 1
         self.query = query
@@ -66,9 +74,9 @@ struct FindState {
         return generation
     }
 
-    mutating func receiveMatch(generation: Int) {
-        guard generation == self.generation, isSearching else { return }
-        count += 1
+    mutating func foundMatches(_ total: Int, generation: Int) {
+        guard generation == self.generation, isSearching, total > count else { return }
+        count = total
         if currentIndex == nil {
             currentIndex = 0
         }
@@ -82,6 +90,11 @@ struct FindState {
     mutating func advance(backwards: Bool) {
         guard let currentIndex, !isEmpty else { return }
         self.currentIndex = (currentIndex + (backwards ? count - 1 : 1)) % count
+    }
+
+    mutating func select(_ index: Int) {
+        guard (0 ..< count).contains(index) else { return }
+        currentIndex = index
     }
 
     mutating func close() {

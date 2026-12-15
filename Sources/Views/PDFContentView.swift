@@ -15,6 +15,7 @@ struct PDFContentView: View {
     private var stampSizes
 
     @State private var reader = ReaderController()
+    @State private var compactToolbar = false
     @State private var export = SignedCopyOperation()
     @State private var printTask: Task<Void, Never>?
     @State private var zoom: ZoomState = .fit
@@ -104,6 +105,7 @@ struct PDFContentView: View {
         return content
             .sheet(isPresented: $reader.showGoToPage) { GoToPageSheet(reader: reader) }
             .frame(minWidth: 600, minHeight: 400)
+            .onGeometryChange(for: Bool.self) { $0.size.width < 880 } action: { compactToolbar = $0 }
             .toolbar {
                 toolbarContent
             }
@@ -178,11 +180,14 @@ struct PDFContentView: View {
             if !isLocked, let reason = reader.printDisabledReason {
                 Text(reason).font(.callout).foregroundStyle(.secondary).padding(4)
             }
-            HSplitView {
-                if reader.sidebarVisible {
-                    ReaderSidebar(reader: reader)
+            GeometryReader { geometry in
+                HSplitView {
+                    if reader.showsSidebar {
+                        ReaderSidebar(reader: reader)
+                            .frame(maxWidth: min(320, floor(geometry.size.width / 3)))
+                    }
+                    pdfView
                 }
-                pdfView
             }
         }
     }
@@ -232,11 +237,15 @@ struct PDFContentView: View {
 
 extension PDFContentView {
     @ToolbarContentBuilder private var toolbarContent: some ToolbarContent {
-        ToolbarItem(placement: .navigation) {
-            Button { reader.sidebarVisible.toggle() } label: {
-                Label("Toggle Sidebar", systemImage: "sidebar.left")
+        ToolbarItemGroup(placement: .navigation) {
+            Button(action: reader.toggleSidebar) {
+                Label(reader.showsSidebar ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.left")
             }
             .help("Show or hide the document sidebar")
+            .disabled(!reader.canRead)
+            if !compactToolbar {
+                historyControls
+            }
         }
         ToolbarItem(placement: .principal) {
             Button { reader.showGoToPage = true } label: { Text(reader.pageIndicator).monospacedDigit() }
@@ -246,26 +255,17 @@ extension PDFContentView {
                 .help("Go to Page…")
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            ControlGroup {
-                Button(action: zoomOut) {
-                    Label("Zoom Out", systemImage: "minus.magnifyingglass")
-                }
-                .help("Zoom Out")
-
-                Button(action: zoomIn) {
-                    Label("Zoom In", systemImage: "plus.magnifyingglass")
-                }
-                // The View menu item shows ⌘+; this accepts the unshifted ⌘= as well.
-                .keyboardShortcut("=", modifiers: .command)
-                .help("Zoom In")
-            } label: {
-                Label("Zoom", systemImage: "plus.magnifyingglass")
+            if compactToolbar {
+                zoomMenu
+            } else {
+                zoomControls
             }
 
-            Button(action: zoomToFit) {
-                Label("Zoom to Fit", systemImage: "arrow.up.left.and.down.right.magnifyingglass")
+            Button(action: reader.find.show) {
+                Label("Find", systemImage: "magnifyingglass")
             }
-            .help("Zoom to Fit")
+            .help("Find in document (⌘F)")
+            .disabled(!reader.canRead)
 
             Menu {
                 ForEach(StampKind.allCases) { kind in
@@ -297,21 +297,92 @@ extension PDFContentView {
         }
     }
 
+    private var historyControls: some View {
+        ControlGroup {
+            Button { reader.view?.goBack(nil) } label: {
+                Label("Back", systemImage: "chevron.backward")
+            }
+            .disabled(!reader.canGoBack)
+            .help("Back to the previous location (⌘[)")
+            Button { reader.view?.goForward(nil) } label: {
+                Label("Forward", systemImage: "chevron.forward")
+            }
+            .disabled(!reader.canGoForward)
+            .help("Forward to the next location (⌘])")
+        } label: {
+            Label("History", systemImage: "clock.arrow.circlepath")
+        }
+    }
+
+    @ViewBuilder private var zoomControls: some View {
+        ControlGroup {
+            Button(action: zoomOut) {
+                Label("Zoom Out", systemImage: "minus.magnifyingglass")
+            }
+            .help("Zoom Out")
+            .disabled(reader.zoomPercent <= Int(ZoomState.minimumScale * 100))
+
+            zoomMenu
+
+            Button(action: zoomIn) {
+                Label("Zoom In", systemImage: "plus.magnifyingglass")
+            }
+            // The View menu item shows ⌘+; this accepts the unshifted ⌘= as well.
+            .keyboardShortcut("=", modifiers: .command)
+            .help("Zoom In")
+            .disabled(reader.zoomPercent >= Int(ZoomState.maximumScale * 100))
+        } label: {
+            Label("Zoom", systemImage: "plus.magnifyingglass")
+        }
+        .disabled(!reader.canRead)
+
+        Button(action: zoomToFit) {
+            Label("Zoom to Fit", systemImage: "arrow.up.left.and.down.right.magnifyingglass")
+        }
+        .help("Zoom to Fit")
+        .disabled(!reader.canRead)
+    }
+
+    private var zoomMenu: some View {
+        Menu {
+            if compactToolbar {
+                Button("Zoom In", action: zoomIn)
+                    .keyboardShortcut("=", modifiers: .command)
+                    .disabled(reader.zoomPercent >= Int(ZoomState.maximumScale * 100))
+                Button("Zoom Out", action: zoomOut)
+                    .disabled(reader.zoomPercent <= Int(ZoomState.minimumScale * 100))
+                Divider()
+            }
+            Button("Zoom to Fit", action: zoomToFit)
+            Button("Fit Width", action: fitWidth)
+            Button("Actual Size") { zoom = .actualSize }
+            Divider()
+            ForEach([50, 75, 125, 150, 200, 300, 400, 500], id: \.self) { percent in
+                Button("\(percent)%") { zoom = .manual(CGFloat(percent) / 100) }
+            }
+        } label: {
+            Text("\(reader.zoomPercent)%").monospacedDigit()
+        }
+        .accessibilityLabel("Zoom level")
+        .accessibilityValue("\(reader.zoomPercent) percent")
+        .help("Choose zoom level or fit")
+        .disabled(!reader.canRead)
+    }
+
     private var signingBanner: some View {
         HStack(spacing: 12) {
-            Image(systemName: "signature")
-                .foregroundStyle(Color.accentColor)
-                .accessibilityHidden(true)
-            // A notice stands in for the instruction while it shows, so the banner does not grow.
             if let message = notice.text {
-                Label(message, systemImage: "exclamationmark.circle")
+                noticeLabel(message)
             } else {
-                let instruction = SigningFlowLogic.statusText(mode: signingMode, kind: stampKind)
-                Text(instruction)
-                    .help(SigningFlowLogic.statusHelp(kind: stampKind) ?? instruction)
-                if let location = fieldLocationText {
-                    Text(location)
-                        .foregroundStyle(.secondary)
+                PlacementGuidance(
+                    kind: stampKind,
+                    mode: signingMode,
+                    dateText: activeArtwork?.dateText,
+                    field: fieldToReveal
+                ) { field in
+                    viewer.reveal(field.bounds, onPageAt: field.pageIndex)
+                    viewer.focusDocument()
+                    announce("Signature field on page \(field.pageIndex + 1).")
                 }
             }
             Spacer()
@@ -325,6 +396,7 @@ extension PDFContentView {
                 .fixedSize()
             }
             Button("Done", action: exitSigning)
+                .help("Stop signing (Esc)")
         }
         .font(.callout)
         .padding(.horizontal, 12)
@@ -335,9 +407,18 @@ extension PDFContentView {
         }
     }
 
+    private func noticeLabel(_ message: String) -> some View {
+        Label {
+            Text(message).fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: notice.isSuccess ? "checkmark.circle.fill" : "info.circle")
+                .foregroundStyle(notice.isSuccess ? Color.green : Color.secondary)
+        }
+    }
+
     private func noticeBanner(_ message: String) -> some View {
         HStack(spacing: 12) {
-            Label(message, systemImage: "exclamationmark.circle")
+            noticeLabel(message)
             Spacer()
         }
         .font(.callout)
@@ -355,6 +436,9 @@ extension PDFContentView {
                 .foregroundStyle(.green)
                 .accessibilityHidden(true)
             Text(SigningFlowLogic.savedText(for: url))
+                .lineLimit(2)
+                .truncationMode(.middle)
+                .help(url.path(percentEncoded: false))
             Spacer()
             Button("Show in Finder") {
                 NSWorkspace.shared.activateFileViewerSelecting([url])
@@ -452,7 +536,15 @@ extension PDFContentView {
         documentState?.signatureFields ?? []
     }
 
-    /// Where the next empty signature field is, while placing into fields and none is on this page.
+    private var fieldToReveal: SignatureField? {
+        guard signingMode == .fieldPlacement else { return nil }
+        return SigningFlowLogic.fieldToReveal(
+            fields: signatureFields,
+            placements: document.signaturePlacements,
+            currentPageIndex: reader.pageIndex
+        )
+    }
+
     private var fieldLocationText: String? {
         guard signingMode == .fieldPlacement else { return nil }
         return SigningFlowLogic.fieldLocationText(
@@ -488,10 +580,13 @@ extension PDFContentView {
     }
 
     private var canSaveSignedCopy: Bool {
-        document.pdfDocument?.isLocked == false && protectionSession.protection != nil
+        // The coordinator publishes edits. Only sample the live baseline while that scan is pending.
+        let values = documentState?.formValues == nil
+            ? protectionSession.protection?.formBaseline?.values() : formValues
+        return document.pdfDocument?.isLocked == false && protectionSession.protection != nil
             && !export.isBusy && SigningFlowLogic.hasSignedCopyContent(
                 placements: document.signaturePlacements,
-                formValues: protectionSession.protection?.formBaseline?.values() ?? formValues,
+                formValues: values,
                 originalFormValues: originalFormValues,
                 exported: exportedState
             )
@@ -664,6 +759,7 @@ extension PDFContentView {
 
     private func enterSigning(_ mode: SigningMode) {
         guard canSign else { return }
+        notice.dismiss()
         viewer.select(placementID: nil)
         signingMode = mode
         announce(SigningFlowLogic.enteredAnnouncement(mode: mode, kind: stampKind, fieldLocation: fieldLocationText))
@@ -682,6 +778,7 @@ extension PDFContentView {
     /// Fields or Anywhere while signing; Sign > Anywhere is disabled while idle.
     private func setAnywhere(_ anywhere: Bool) {
         guard signingMode != .idle else { return }
+        notice.dismiss()
         placementChoices.remember(anywhere: anywhere, for: stampKind)
         signingMode = SigningFlowLogic.mode(anywhere: anywhere, hasSignatureFields: hasSignatureFields)
     }
@@ -782,7 +879,9 @@ extension PDFContentView {
             signingMode = .idle
             stampKind = StampWorkflow.kindAfterPlacementOrExit(stampKind)
         }
-        showNotice(StampWorkflow.everyPageAnnouncement(count: targets.count))
+        let message = StampWorkflow.everyPageAnnouncement(count: targets.count)
+        notice.show(message, isSuccess: !targets.isEmpty)
+        announce(message)
     }
 
     private func placeSignature(pageIndex: Int, bounds: CGRect) {
@@ -801,7 +900,8 @@ extension PDFContentView {
         // multi-page PDF, how to initial the other pages. Shown without `showNotice`, which would announce twice.
         notice.show(
             StampAccessibility.placedNotice(kind: artwork.kind, offersEveryPage: offersEveryPage),
-            for: TransientNotice.instructionDuration
+            for: TransientNotice.instructionDuration,
+            isSuccess: true
         )
         announce(StampAccessibility.placedAnnouncement(
             pageIndex: pageIndex,
@@ -894,23 +994,31 @@ extension PDFContentView {
             }
             let placements = document.signaturePlacements
             export.write(source, placements: placements, to: url) { result in
+                guard document.pdfDocument === source else {
+                    completion(false)
+                    return
+                }
                 switch result {
                 case let .success(state):
-                    exportedState = state
-                    lastSavedURL = url
-                    showsSavedBanner = true
-                    announce(SigningFlowLogic.savedAnnouncement(for: url))
-                    formValues = FormScan.capture(source)?.values()
-                    closeGuard.isEdited = document.pdfDocument !== source || !state.matches(
-                        placements: document.signaturePlacements, formValues: formValues
-                    )
-                    completion(!closeGuard.isEdited)
+                    completion(recordSavedCopy(state, at: url, protection: protection))
                 case let .failure(error):
                     reportExportEnd(error, purpose: .signedCopy)
                     completion(false)
                 }
             }
         }
+    }
+
+    /// Compare the frozen copy with live widget values, including edits made during export.
+    private func recordSavedCopy(_ state: ExportedState, at url: URL, protection: DocumentProtection) -> Bool {
+        exportedState = state
+        notice.dismiss()
+        lastSavedURL = url
+        showsSavedBanner = true
+        announce(SigningFlowLogic.savedAnnouncement(for: url))
+        formValues = protection.formBaseline?.values()
+        closeGuard.isEdited = !state.matches(placements: document.signaturePlacements, formValues: formValues)
+        return !closeGuard.isEdited
     }
 
     private func savePanel(protection: DocumentProtection) -> NSSavePanel {
@@ -1038,12 +1146,16 @@ final class SignaturePlacementEditor {
 
     /// Several stamps as one undoable step, e.g. Place Initials on Every Page.
     func add(_ placements: [PDFViewerDocument.SignaturePlacement], actionName: String) {
-        undoManager?.beginUndoGrouping()
-        for placement in placements {
-            insert(placement, at: nil, actionName: actionName)
-        }
-        undoManager?.endUndoGrouping()
-        undoManager?.setActionName(actionName)
+        guard let document, !placements.isEmpty else { return }
+        document.wrappedValue.signaturePlacements.append(contentsOf: placements)
+        registerUndo(actionName) { $0.removeBatch(placements, actionName: actionName) }
+    }
+
+    private func removeBatch(_ batch: [PDFViewerDocument.SignaturePlacement], actionName: String) {
+        guard let document else { return }
+        let ids = Set(batch.map(\.id))
+        document.wrappedValue.signaturePlacements.removeAll { ids.contains($0.id) }
+        registerUndo(actionName) { $0.add(batch, actionName: actionName) }
     }
 
     func delete(id: UUID) {

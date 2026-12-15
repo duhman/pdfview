@@ -30,6 +30,8 @@ extension MenuShortcuts {
         Entry(menu: "View", title: "Fit Width", shortcut: fitWidth),
         Entry(menu: "View", title: "Zoom In", shortcut: zoomIn),
         Entry(menu: "View", title: "Zoom Out", shortcut: zoomOut),
+        Entry(menu: "Go", title: "Back", shortcut: back),
+        Entry(menu: "Go", title: "Forward", shortcut: forward),
         Entry(menu: "Go", title: "Next Page", shortcut: nextPage),
         Entry(menu: "Go", title: "Previous Page", shortcut: previousPage),
         Entry(menu: "Go", title: "First Page", shortcut: firstPage),
@@ -54,6 +56,7 @@ extension MenuShortcuts {
         DocumentKey(keys: "⌥⇧→ / ⌥⇧↑, ⌥⇧← / ⌥⇧↓", action: "Resize the selected stamp larger / smaller"),
         DocumentKey(keys: "⌫", action: "Remove the selected stamp from the page"),
         DocumentKey(keys: "Space / Return", action: "Activate the form field you just moved to"),
+        DocumentKey(keys: "Return / ⇧Return", action: "Next / previous match in the Find field"),
         DocumentKey(
             keys: "Esc",
             action: "Cancel a save, finish signing, close Find, deselect a stamp, or close the saved banner"

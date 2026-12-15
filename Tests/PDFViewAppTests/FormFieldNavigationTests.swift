@@ -56,7 +56,7 @@ private func widget(_ type: PDFAnnotationWidgetSubtype, bounds: CGRect, name: St
             kind: .text
         ),
     ]
-    #expect(FormFieldNavigation.readingOrder(fields).map { fields[$0].name } == ["A", "B", "C"])
+    #expect(fields.sorted(by: FormFieldNavigation.readingOrder).map(\.name) == ["A", "B", "C"])
     #expect(FormFieldNavigation.adjacentPosition(after: nil, count: 3, forward: true) == 0)
     #expect(FormFieldNavigation.adjacentPosition(after: nil, count: 3, forward: false) == 2)
     #expect(FormFieldNavigation.adjacentPosition(after: 2, count: 3, forward: true) == 0)
