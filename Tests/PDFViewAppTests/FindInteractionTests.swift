@@ -1,10 +1,38 @@
 import AppKit
 @preconcurrency import Quartz
+import SwiftUI
 import Testing
 @testable import PDFViewApp
 
 @MainActor
 struct FindInteractionTests {
+    @Test func firstKeystrokeAfterOpeningOrRepeatingFindBelongsToTheQuery() throws {
+        let find = FindController()
+        find.show()
+        let host = NSHostingController(rootView: FindBar(find: find, onEscape: find.close))
+        let window = NSWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 800, height: 60),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentViewController = host
+        defer {
+            find.close()
+            window.close()
+        }
+
+        // A key can already be queued when the field appears. Do not yield before sending it.
+        host.view.layoutSubtreeIfNeeded()
+        try window.sendEvent(keyEvent(0x61, keyCode: 0, function: false))
+        #expect((window.firstResponder as? NSTextView)?.string == "a")
+        find.show()
+        host.view.layoutSubtreeIfNeeded()
+        try window.sendEvent(keyEvent(0x62, keyCode: 11, function: false))
+        #expect((window.firstResponder as? NSTextView)?.string == "b")
+    }
+
     @Test func openingAndRepeatingFindFocusesAndSelectsTheQuery() async throws {
         let find = FindController()
         find.show()

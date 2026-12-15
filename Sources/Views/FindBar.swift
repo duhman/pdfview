@@ -113,13 +113,12 @@ final class DocumentSearchField: NSSearchField, NSSearchFieldDelegate {
     }
 
     func requestFocus(_ request: Int) {
-        guard lastRequest != request, window != nil else { return }
+        guard lastRequest != request, find?.isVisible == true, let window else { return }
+        // A key event may already be queued behind Command-F. Waiting another turn
+        // can send it to the document or append it before we select the old query.
         lastRequest = request
-        DispatchQueue.main.async { [weak self] in
-            guard let self, find?.isVisible == true, lastRequest == request, let window else { return }
-            if window.makeFirstResponder(self) {
-                selectText(nil)
-            }
+        if window.makeFirstResponder(self) {
+            selectText(nil)
         }
     }
 
