@@ -29,11 +29,11 @@ struct ReaderCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .sidebar) {
-            Button(reader?.sidebarVisible == true ? "Hide Sidebar" : "Show Sidebar") {
-                reader?.sidebarVisible.toggle()
+            Button(reader?.showsSidebar == true ? "Hide Sidebar" : "Show Sidebar") {
+                reader?.toggleSidebar()
             }
             .keyboardShortcut(MenuShortcuts.toggleSidebar)
-            .disabled(reader == nil)
+            .disabled(reader?.canRead != true)
         }
         CommandGroup(after: .toolbar) {
             Picker("Page Layout", selection: Binding(
@@ -66,10 +66,17 @@ struct ReaderCommands: Commands {
     }
 
     @ViewBuilder private var navigationItems: some View {
-        Button("Next Page") { reader?.view?.goToNextPage(nil) }
+        Button("Back") { reader?.view?.goBack(nil) }
+            .keyboardShortcut(MenuShortcuts.back)
+            .disabled(reader?.canGoBack != true)
+        Button("Forward") { reader?.view?.goForward(nil) }
+            .keyboardShortcut(MenuShortcuts.forward)
+            .disabled(reader?.canGoForward != true)
+        Divider()
+        Button("Next Page") { reader?.turnPage(forward: true) }
             .keyboardShortcut(MenuShortcuts.nextPage)
             .disabled(reader?.canGoNext != true)
-        Button("Previous Page") { reader?.view?.goToPreviousPage(nil) }
+        Button("Previous Page") { reader?.turnPage(forward: false) }
             .keyboardShortcut(MenuShortcuts.previousPage)
             .disabled(reader?.canGoPrevious != true)
         Button("First Page") { reader?.view?.goToFirstPage(nil) }

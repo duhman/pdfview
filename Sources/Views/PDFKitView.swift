@@ -64,7 +64,7 @@ final class PDFViewerProxy {
     }
 
     var currentPageIndex: Int? {
-        guard let pdfView, let page = pdfView.currentPage, let document = pdfView.document else { return nil }
+        guard let pdfView, let page = pdfView.readingPage, let document = pdfView.document else { return nil }
         let index = document.index(for: page)
         return index == NSNotFound ? nil : index
     }
@@ -677,7 +677,7 @@ extension PDFView {
     /// Autoscaling fits only the width in continuous mode, which cuts off the bottom of a tall page;
     /// this scales the current page to fit both ways and scrolls it to the top.
     func zoomToFitCurrentPage() -> CGFloat? {
-        guard let page = currentPage else { return nil }
+        guard let page = readingPage else { return nil }
         var pageSize = page.bounds(for: displayBox).size
         if page.rotation % 180 != 0 {
             pageSize = CGSize(width: pageSize.height, height: pageSize.width)

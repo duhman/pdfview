@@ -567,10 +567,10 @@ private func contrastOnWhite(_ color: NSColor) throws -> CGFloat {
     #expect(FindBar.announcement(for: state) == nil)
 
     let generation = state.begin("lease")
-    state.receiveMatch(generation: generation)
+    state.foundMatches(1, generation: generation)
     // Matches arrive one by one; nothing is spoken until the count is final.
     #expect(FindBar.announcement(for: state) == nil)
-    state.receiveMatch(generation: generation)
+    state.foundMatches(2, generation: generation)
     state.finish(generation: generation)
     #expect(FindBar.announcement(for: state) == "Match 1 of 2")
 

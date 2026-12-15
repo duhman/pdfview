@@ -15,6 +15,7 @@ struct PDFContentView: View {
     private var stampSizes
 
     @State private var reader = ReaderController()
+    @State private var compactToolbar = false
     @State private var export = SignedCopyOperation()
     @State private var printTask: Task<Void, Never>?
     @State private var zoom: ZoomState = .fit
@@ -104,6 +105,7 @@ struct PDFContentView: View {
         return content
             .sheet(isPresented: $reader.showGoToPage) { GoToPageSheet(reader: reader) }
             .frame(minWidth: 600, minHeight: 400)
+            .onGeometryChange(for: Bool.self) { $0.size.width < 880 } action: { compactToolbar = $0 }
             .toolbar {
                 toolbarContent
             }
@@ -178,11 +180,14 @@ struct PDFContentView: View {
             if !isLocked, let reason = reader.printDisabledReason {
                 Text(reason).font(.callout).foregroundStyle(.secondary).padding(4)
             }
-            HSplitView {
-                if reader.sidebarVisible {
-                    ReaderSidebar(reader: reader)
+            GeometryReader { geometry in
+                HSplitView {
+                    if reader.showsSidebar {
+                        ReaderSidebar(reader: reader)
+                            .frame(maxWidth: min(320, floor(geometry.size.width / 3)))
+                    }
+                    pdfView
                 }
-                pdfView
             }
         }
     }
@@ -232,11 +237,15 @@ struct PDFContentView: View {
 
 extension PDFContentView {
     @ToolbarContentBuilder private var toolbarContent: some ToolbarContent {
-        ToolbarItem(placement: .navigation) {
-            Button { reader.sidebarVisible.toggle() } label: {
-                Label("Toggle Sidebar", systemImage: "sidebar.left")
+        ToolbarItemGroup(placement: .navigation) {
+            Button(action: reader.toggleSidebar) {
+                Label(reader.showsSidebar ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.left")
             }
             .help("Show or hide the document sidebar")
+            .disabled(!reader.canRead)
+            if !compactToolbar {
+                historyControls
+            }
         }
         ToolbarItem(placement: .principal) {
             Button { reader.showGoToPage = true } label: { Text(reader.pageIndicator).monospacedDigit() }
@@ -246,26 +255,17 @@ extension PDFContentView {
                 .help("Go to Page…")
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            ControlGroup {
-                Button(action: zoomOut) {
-                    Label("Zoom Out", systemImage: "minus.magnifyingglass")
-                }
-                .help("Zoom Out")
-
-                Button(action: zoomIn) {
-                    Label("Zoom In", systemImage: "plus.magnifyingglass")
-                }
-                // The View menu item shows ⌘+; this accepts the unshifted ⌘= as well.
-                .keyboardShortcut("=", modifiers: .command)
-                .help("Zoom In")
-            } label: {
-                Label("Zoom", systemImage: "plus.magnifyingglass")
+            if compactToolbar {
+                zoomMenu
+            } else {
+                zoomControls
             }
 
-            Button(action: zoomToFit) {
-                Label("Zoom to Fit", systemImage: "arrow.up.left.and.down.right.magnifyingglass")
+            Button(action: reader.find.show) {
+                Label("Find", systemImage: "magnifyingglass")
             }
-            .help("Zoom to Fit")
+            .help("Find in document (⌘F)")
+            .disabled(!reader.canRead)
 
             Menu {
                 ForEach(StampKind.allCases) { kind in
@@ -295,6 +295,78 @@ extension PDFContentView {
                 saveSignedCopyUnavailableReason ?? "Saves a copy of the PDF with your signature stamps flattened in."
             )
         }
+    }
+
+    private var historyControls: some View {
+        ControlGroup {
+            Button { reader.view?.goBack(nil) } label: {
+                Label("Back", systemImage: "chevron.backward")
+            }
+            .disabled(!reader.canGoBack)
+            .help("Back to the previous location (⌘[)")
+            Button { reader.view?.goForward(nil) } label: {
+                Label("Forward", systemImage: "chevron.forward")
+            }
+            .disabled(!reader.canGoForward)
+            .help("Forward to the next location (⌘])")
+        } label: {
+            Label("History", systemImage: "clock.arrow.circlepath")
+        }
+    }
+
+    @ViewBuilder private var zoomControls: some View {
+        ControlGroup {
+            Button(action: zoomOut) {
+                Label("Zoom Out", systemImage: "minus.magnifyingglass")
+            }
+            .help("Zoom Out")
+            .disabled(reader.zoomPercent <= Int(ZoomState.minimumScale * 100))
+
+            zoomMenu
+
+            Button(action: zoomIn) {
+                Label("Zoom In", systemImage: "plus.magnifyingglass")
+            }
+            // The View menu item shows ⌘+; this accepts the unshifted ⌘= as well.
+            .keyboardShortcut("=", modifiers: .command)
+            .help("Zoom In")
+            .disabled(reader.zoomPercent >= Int(ZoomState.maximumScale * 100))
+        } label: {
+            Label("Zoom", systemImage: "plus.magnifyingglass")
+        }
+        .disabled(!reader.canRead)
+
+        Button(action: zoomToFit) {
+            Label("Zoom to Fit", systemImage: "arrow.up.left.and.down.right.magnifyingglass")
+        }
+        .help("Zoom to Fit")
+        .disabled(!reader.canRead)
+    }
+
+    private var zoomMenu: some View {
+        Menu {
+            if compactToolbar {
+                Button("Zoom In", action: zoomIn)
+                    .keyboardShortcut("=", modifiers: .command)
+                    .disabled(reader.zoomPercent >= Int(ZoomState.maximumScale * 100))
+                Button("Zoom Out", action: zoomOut)
+                    .disabled(reader.zoomPercent <= Int(ZoomState.minimumScale * 100))
+                Divider()
+            }
+            Button("Zoom to Fit", action: zoomToFit)
+            Button("Fit Width", action: fitWidth)
+            Button("Actual Size") { zoom = .actualSize }
+            Divider()
+            ForEach([50, 75, 125, 150, 200, 300, 400, 500], id: \.self) { percent in
+                Button("\(percent)%") { zoom = .manual(CGFloat(percent) / 100) }
+            }
+        } label: {
+            Text("\(reader.zoomPercent)%").monospacedDigit()
+        }
+        .accessibilityLabel("Zoom level")
+        .accessibilityValue("\(reader.zoomPercent) percent")
+        .help("Choose zoom level or fit")
+        .disabled(!reader.canRead)
     }
 
     private var signingBanner: some View {

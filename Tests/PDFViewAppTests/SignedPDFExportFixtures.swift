@@ -8,7 +8,10 @@ import Testing
 enum ExportFixture {
     static let marker = CGRect(x: 100, y: 120, width: 40, height: 20)
 
-    static func document(mediaBoxes: [CGRect] = [CGRect(x: 0, y: 0, width: 400, height: 600)]) throws -> PDFDocument {
+    static func document(
+        mediaBoxes: [CGRect] = [CGRect(x: 0, y: 0, width: 400, height: 600)],
+        lines: [String] = ["Original page content"]
+    ) throws -> PDFDocument {
         let data = NSMutableData()
         let consumer = try #require(CGDataConsumer(data: data))
         let context = try #require(CGContext(consumer: consumer, mediaBox: nil, nil))
@@ -17,12 +20,14 @@ enum ExportFixture {
             context.beginPDFPage([kCGPDFContextMediaBox as String: boxData] as CFDictionary)
             context.setFillColor(NSColor.blue.cgColor)
             context.fill(marker)
-            let text = NSAttributedString(
-                string: "Original page content",
-                attributes: [.font: NSFont.systemFont(ofSize: 16), .foregroundColor: NSColor.black]
-            )
-            context.textPosition = CGPoint(x: 50, y: 500)
-            CTLineDraw(CTLineCreateWithAttributedString(text), context)
+            for (index, line) in lines.enumerated() {
+                let text = NSAttributedString(
+                    string: line,
+                    attributes: [.font: NSFont.systemFont(ofSize: 16), .foregroundColor: NSColor.black]
+                )
+                context.textPosition = CGPoint(x: 50, y: 500 - CGFloat(index) * 24)
+                CTLineDraw(CTLineCreateWithAttributedString(text), context)
+            }
             context.endPDFPage()
         }
         context.closePDF()

@@ -6,6 +6,16 @@ import Observation
 @Observable
 final class ReaderController: NSObject {
     var sidebarVisible = false
+    var showsSidebar: Bool {
+        sidebarVisible || find.showsResults
+    }
+
+    func toggleSidebar() {
+        let show = !showsSidebar
+        find.showsResults = false
+        sidebarVisible = show
+    }
+
     var showGoToPage = false
     var displayMode: ReaderDisplayMode = .singleContinuous {
         didSet { view?.displayMode = displayMode.pdfKitMode }
@@ -18,6 +28,9 @@ final class ReaderController: NSObject {
     private(set) var pageIndex: Int?
     private(set) var pageCount = 0
     private(set) var pageLabel: String?
+    private(set) var zoomPercent = 100
+    private(set) var canGoBack = false
+    private(set) var canGoForward = false
     private(set) var outline: [ReaderOutlineNode] = []
     private(set) var currentOutlineID: ObjectIdentifier?
     private(set) var printDisabledReason: String?
@@ -25,9 +38,9 @@ final class ReaderController: NSObject {
     let find = FindController()
 
     private(set) weak var observedClipView: NSClipView?
-    private var outlineByPage: [Int: ObjectIdentifier] = [:]
-    private var resolvedOutlinePages: Set<Int> = []
+    private weak var indexedRoot: PDFOutline?
     private var outlineDestinations: [(pageIndex: Int, id: ObjectIdentifier)] = []
+    private var pageRefreshPending = false
     private weak var attachedDocument: PDFDocument?
     private var fileURL: URL?
     private var restored = false
@@ -72,10 +85,12 @@ final class ReaderController: NSObject {
         view.displaysAsBook = displaysAsBook
         find.attach(to: view)
         let center = NotificationCenter.default
-        for name in [Notification.Name.PDFViewPageChanged, .PDFViewScaleChanged] {
+        for name in [Notification.Name.PDFViewPageChanged, .PDFViewScaleChanged, .PDFViewChangedHistory] {
             center.addObserver(self, selector: #selector(viewChanged), name: name, object: view)
         }
-        center.addObserver(self, selector: #selector(unlocked), name: .PDFDocumentDidUnlock, object: view.document)
+        if let document = view.document {
+            center.addObserver(self, selector: #selector(unlocked), name: .PDFDocumentDidUnlock, object: document)
+        }
         observeScrollView()
         DispatchQueue.main.async { [weak self] in
             self?.observeScrollView()
@@ -89,14 +104,23 @@ final class ReaderController: NSObject {
         persist()
         find.close()
         let names: [Notification.Name] = [
-            .PDFViewPageChanged, .PDFViewScaleChanged, .PDFDocumentDidUnlock, NSView.boundsDidChangeNotification,
+            .PDFViewPageChanged, .PDFViewScaleChanged, .PDFViewChangedHistory, .PDFDocumentDidUnlock,
+            NSView.boundsDidChangeNotification,
         ]
         for name in names {
             NotificationCenter.default.removeObserver(self, name: name, object: nil)
         }
         observedClipView = nil
-        outlineByPage.removeAll()
-        resolvedOutlinePages.removeAll()
+        pageIndex = nil
+        pageCount = 0
+        pageLabel = nil
+        zoomPercent = 100
+        canGoBack = false
+        canGoForward = false
+        printDisabledReason = nil
+        currentOutlineID = nil
+        indexedRoot = nil
+        outline = []
         outlineDestinations.removeAll()
         view = nil
         attachedDocument = nil
@@ -108,7 +132,10 @@ final class ReaderController: NSObject {
     }
 
     @objc private func viewChanged() {
+        guard !pageRefreshPending else { return }
+        pageRefreshPending = true
         DispatchQueue.main.async { [weak self] in
+            self?.pageRefreshPending = false
             self?.refreshPage()
             self?.schedulePersistence()
         }
@@ -116,43 +143,74 @@ final class ReaderController: NSObject {
 
     @objc private func scrolled(_ notification: Notification) {
         guard let clip = notification.object as? NSClipView, clip === observedClipView else { return }
-        schedulePersistence()
+        // A history jump can change the visible page without changing PDFKit's top page.
+        viewChanged()
     }
 
     func refresh() {
         guard let document = attachedDocument else { return }
         pageCount = document.pageCount
-        outline = ReaderOutlineNode.children(of: document.outlineRoot) ?? []
-        outlineDestinations = outlineDestinations(in: outline, document: document)
-            .sorted { $0.pageIndex < $1.pageIndex }
-        outlineByPage.removeAll()
-        resolvedOutlinePages.removeAll()
+        let root = document.isLocked ? nil : document.outlineRoot
+        if indexedRoot !== root {
+            indexedRoot = root
+            outline = ReaderOutlineNode.children(of: root) ?? []
+            outlineDestinations = sectionIndex(for: outline, in: document)
+        }
         printDisabledReason = document.isLocked ? "Unlock this PDF to print." :
             (document.allowsPrinting ? nil : "Printing is not allowed by this PDF’s permissions.")
         refreshPage()
     }
 
     private func refreshPage() {
-        guard let document = attachedDocument, let page = view?.currentPage else { return }
+        guard let document = attachedDocument, let view, view.document === document,
+              let page = view.readingPage else { return }
+        canGoBack = view.canGoBack
+        canGoForward = view.canGoForward
+        if view.scaleFactor.isFinite {
+            zoomPercent = Int((view.scaleFactor * 100).rounded())
+        }
         let index = document.index(for: page)
         pageIndex = index == NSNotFound ? nil : index
         pageLabel = page.label
-        if resolvedOutlinePages.insert(index).inserted {
-            outlineByPage[index] = outlineDestinations.last { $0.pageIndex <= index }?.id
-        }
-        currentOutlineID = outlineByPage[index]
+        currentOutlineID = pageIndex.flatMap(section)
     }
 
-    /// Traversal order breaks same-page ties in favour of the last, deepest section.
-    private func outlineDestinations(
-        in nodes: [ReaderOutlineNode], document: PDFDocument
-    ) -> [(pageIndex: Int, id: ObjectIdentifier)] {
-        nodes.flatMap { node in
-            let destination = (node.item.action as? PDFActionGoTo)?.destination ?? node.item.destination
-            let index = destination?.page.map { document.index(for: $0) } ?? NSNotFound
-            let own = index == NSNotFound ? [] : [(pageIndex: index, id: node.id)]
-            return own + outlineDestinations(in: node.children ?? [], document: document)
+    /// Find the last section starting on or before this page.
+    private func section(forPage index: Int) -> ObjectIdentifier? {
+        var low = 0
+        var high = outlineDestinations.count
+        while low < high {
+            let middle = low + (high - low) / 2
+            if outlineDestinations[middle].pageIndex <= index {
+                low = middle + 1
+            } else {
+                high = middle
+            }
         }
+        return low == 0 ? nil : outlineDestinations[low - 1].id
+    }
+
+    /// Visit parents before children, so a subsection on the same page wins.
+    private func sectionIndex(
+        for nodes: [ReaderOutlineNode], in document: PDFDocument
+    ) -> [(pageIndex: Int, id: ObjectIdentifier)] {
+        var sections: [Int: ObjectIdentifier] = [:]
+        func visit(_ nodes: [ReaderOutlineNode]) {
+            for node in nodes {
+                let destination = (node.item.action as? PDFActionGoTo)?.destination ?? node.item.destination
+                if let page = destination?.page {
+                    let index = document.index(for: page)
+                    if index != NSNotFound {
+                        sections[index] = node.id
+                    }
+                }
+                if let children = node.children {
+                    visit(children)
+                }
+            }
+        }
+        visit(nodes)
+        return sections.map { (pageIndex: $0.key, id: $0.value) }.sorted { $0.pageIndex < $1.pageIndex }
     }
 
     private func observeScrollView() {
@@ -199,8 +257,20 @@ final class ReaderController: NSObject {
     }
 
     func go(to index: Int) {
-        guard let page = attachedDocument?.page(at: index) else { return }
+        guard let document = attachedDocument, (0 ..< document.pageCount).contains(index),
+              let page = document.page(at: index) else { return }
         view?.go(to: page)
+    }
+
+    func turnPage(forward: Bool) {
+        guard let view else { return }
+        if let pageIndex, view.readingPage !== view.currentPage {
+            go(to: pageIndex + (forward ? 1 : -1))
+        } else if forward {
+            view.goToNextPage(nil)
+        } else {
+            view.goToPreviousPage(nil)
+        }
     }
 
     func follow(_ item: PDFOutline) {
@@ -240,7 +310,8 @@ final class ReaderController: NSObject {
 
     func persist() {
         guard restored, !isRestoring, let fileURL, let view, let document = attachedDocument,
-              !document.isLocked, let destination = view.currentDestination, let page = destination.page else { return }
+              view.document === document, !document.isLocked, let destination = view.currentDestination,
+              let page = destination.page else { return }
         let position = ReadingPosition(
             pageIndex: document.index(for: page),
             x: destination.point.x,
@@ -253,6 +324,21 @@ final class ReaderController: NSObject {
         if let data = try? store.encoded() {
             defaults.set(data, forKey: Self.prefs)
         }
+    }
+}
+
+extension PDFView {
+    /// History restores the page at the top of the viewport, sometimes just a thin strip of
+    /// the previous page. Use the dominant page for both the indicator and stamp placement.
+    var readingPage: PDFPage? {
+        guard let current = currentPage, displayMode == .singlePageContinuous,
+              !bounds.isEmpty else { return currentPage }
+        let currentRect = convert(current.bounds(for: displayBox), from: current)
+        guard currentRect.intersection(bounds).height < bounds.height / 2,
+              let middle = page(for: CGPoint(x: bounds.midX, y: bounds.midY), nearest: true),
+              middle !== current else { return current }
+        let middleRect = convert(middle.bounds(for: displayBox), from: middle)
+        return middleRect.intersection(bounds).height > bounds.height / 2 ? middle : current
     }
 }
 
