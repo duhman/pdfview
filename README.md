@@ -22,7 +22,7 @@ To initial a document, choose **Sign > Place Initials on Every Page** (⌥⌘I).
 
 ## Install
 
-Requires **macOS 14.2 or later**. Download the universal ZIP for Apple silicon and Intel from the [latest release](https://github.com/duhman/pdfview/releases/latest), unzip it, and move `PDFView.app` to Applications. This guide covers version 0.3.0.
+Requires **macOS 14.2 or later**. Download the universal ZIP for Apple silicon and Intel from the [latest release](https://github.com/duhman/pdfview/releases/latest), unzip it, and move `PDFView.app` to Applications. This guide covers version 0.3.1.
 
 The downloadable build is ad-hoc signed and not notarized. For the first launch:
 
@@ -150,8 +150,8 @@ Local builds use ad-hoc signing (`SIGNING_IDENTITY=-`) by default. With a Develo
 SIGNING_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
 NOTARIZE=true \
 NOTARY_PROFILE="your-notary-profile" \
-VERSION="0.3.0" \
-BUILD_NUMBER="5" \
+VERSION="0.3.1" \
+BUILD_NUMBER="6" \
 /bin/bash ./build_app.sh release
 ```
 

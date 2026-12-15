@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-15
+
+### Fixed
+- Typing immediately after ⌘F now sends the first keystroke to Find, including when you press ⌘F again to replace an existing query.
+
 ## [0.3.0] - 2026-12-15
 
 ### Added
