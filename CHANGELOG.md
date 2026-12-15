@@ -7,10 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Find has a Results sidebar with page numbers and matching lines, a Match Case button, and Return / Shift-Return navigation. Documents that restrict copying show page numbers only.
+- Go > Back (⌘[) and Forward (⌘]) revisit reading locations. The toolbar shows the current zoom percentage and offers presets, Fit Width and Zoom to Fit.
+- Show Field on Page takes you to the next empty signature field so you can inspect it before placing a stamp.
+
 ### Fixed
+- ⌘F takes focus immediately. Pressing it again selects the query. Closing Find leaves any text you selected yourself intact.
+- In continuous view, returning to the final page can leave a sliver of the preceding page in view. The page indicator, Zoom to Fit and keyboard stamp placement now agree on the page you see.
+- Moving rapidly between form fields no longer lets a pending text edit redirect focus to a field you already left.
 - Save Signed Copy keeps annotations drawn by their own appearance stream: another party's visible signature, image stamps, custom checkbox art and ink. Before, the copy redrew them from their properties, so a prior signature could vanish and custom check marks turned into PDFKit's default look
 
 ### Changed
+- Narrow windows keep Find, Sign and Save visible. The sidebar takes at most a third of the window, and the zoom menu keeps the remaining controls in reach.
+- Search reports “No matches” for an unsuccessful query. Large searches publish highlights in batches and load excerpts as results come into view.
+- Form navigation reuses the document’s reading order. Initialling every page applies and undoes the batch in one step and reuses the same decoded artwork across pages.
 - View > Zoom to Fit (⌘9) shows the whole current page; before, it fit only the page width in continuous mode and cut off the bottom. The old behaviour is View > Fit Width (⌥⌘9)
 - Place Initials on Every Page scrolls to the new initials on the current page (or the next page that got some), so you can see where they went; the "Placed initials on N pages." notice stays
 - The initials signing banner fits on one line at a 1000 pt window: the Place Initials on Every Page (⌥⌘I) hint moved to the banner's help tag, and VoiceOver still hears it when signing starts

@@ -62,13 +62,14 @@ To fix formatting, invoke SwiftFormat with just the files you changed, then reru
 
 ## Publish a release
 
-Releases are built on a Mac, not by a hosted workflow:
+Build the release locally on a Mac from the verified release commit. Update the version and build number, then prepare the release notes in a separate file named `notes.md`.
 
 ```bash
 /bin/bash scripts/ci-local.sh
-ARCHES="arm64 x86_64" VERSION="0.2.0" BUILD_NUMBER="2" /bin/bash ./build_app.sh release
-ditto -c -k --keepParent PDFView.app PDFView-0.2.0-universal.zip
-gh release create v0.2.0 PDFView-0.2.0-universal.zip --title "PDFView 0.2.0" --notes-file <notes.md>
+ARCHES="arm64 x86_64" VERSION="0.3.0" BUILD_NUMBER="5" /bin/bash ./build_app.sh release
+ditto -c -k --keepParent PDFView.app PDFView-0.3.0-universal.zip
+gh release create v0.3.0 PDFView-0.3.0-universal.zip --target "$(git rev-parse HEAD)" \
+  --title "PDFView 0.3.0" --notes-file notes.md
 ```
 
 Without a Developer ID the app is ad-hoc signed; the release notes must give the Gatekeeper steps from the README.
@@ -88,7 +89,9 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the release target and sections still
 
 For reader or signing changes, verify the affected flows on a Mac:
 
-- Open PDFs, navigate, search, change zoom/layout, and reopen to check reading position.
+- Open a multi-page PDF with an outline. Jump to the last section, go Back and Forward, then reopen the document. Check the visible page, section, zoom percentage and keyboard stamp target.
+- Press ⌘F and type immediately. Check repeated ⌘F, Match Case, zero matches, and Return / Shift-Return. Open Results, navigate to the last match and close Find. Check that the previous sidebar returns. Repeat in a 600 pt window and with a document that restricts copying.
+- Switch between single and two-page layouts. Check the toolbar, sidebar and signing controls in light and dark appearances.
 - Create or edit a signature, place it in a field and on a page, move/resize, and undo/redo.
 - Save and reopen a signed copy; check page dimensions, rotation, links, bookmarks, and form content.
 - Check multiwindow state, keyboard commands, VoiceOver, and Print.
